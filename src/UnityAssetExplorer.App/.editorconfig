@@ -1,0 +1,4 @@
+[*.cs]
+# WinForms event handlers continue on the UI synchronization context. CA2007's
+# ConfigureAwait(false) guidance is for library code, not this host layer.
+dotnet_diagnostic.CA2007.severity = none

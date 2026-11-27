@@ -1,0 +1,44 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{xml,csproj,props,targets,slnx,json}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = false:suggestion
+csharp_prefer_braces = when_multiline:suggestion
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_readonly_field = true:warning
+dotnet_naming_rule.interfaces_start_with_i.severity = warning
+dotnet_naming_rule.interfaces_start_with_i.symbols = interface_symbols
+dotnet_naming_rule.interfaces_start_with_i.style = i_prefixed
+dotnet_naming_symbols.interface_symbols.applicable_kinds = interface
+dotnet_naming_style.i_prefixed.required_prefix = I
+dotnet_naming_style.i_prefixed.capitalization = pascal_case
+
+# CA rules we deliberately enable during the rewrite
+dotnet_diagnostic.CA1848.severity = suggestion   # prefer LoggerMessage-style / no boxing in hot logs
+dotnet_diagnostic.CA2007.severity = warning      # do not require ConfigureAwait in app code; revisit
+dotnet_diagnostic.CA2016.severity = warning      # do not forward cancellation tokens
+dotnet_diagnostic.CA1031.severity = none
+dotnet_diagnostic.CA1062.severity = none
+# Unity format names are part of the file format vocabulary; renaming them would hurt clarity.
+dotnet_diagnostic.CA1711.severity = none   # identifiers ending in "Flags"
+dotnet_diagnostic.CA1720.severity = none   # identifiers containing type names (Object, Guid)
+dotnet_diagnostic.CA1707.severity = none   # underscores in Unity enum names (ASTC_4x4, R8_SIGNED)

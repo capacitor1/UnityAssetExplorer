@@ -1,0 +1,31 @@
+<Project>
+  <PropertyGroup>
+    <_AclWorkerProject>$(MSBuildThisFileDirectory)UnityAssetExplorer.AclWorker.csproj</_AclWorkerProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(_AclWorkerProject)" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <!-- Packaging belongs to the console host, not to GUI code. Both hosts share the existing
+       Core/Native/runtime dependencies; only the console entry point and manifests are copied. -->
+  <Target Name="ResolveAclWorkerHostFiles">
+    <MSBuild Projects="$(_AclWorkerProject)" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);Platform=$(Platform);TargetFramework=net10.0;RuntimeIdentifier=$(RuntimeIdentifier)">
+      <Output TaskParameter="TargetOutputs" ItemName="_AclWorkerAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <_AclWorkerHost Include="@(_AclWorkerAssembly)" />
+      <_AclWorkerHost Include="@(_AclWorkerAssembly->'%(RootDir)%(Directory)%(Filename).exe')" />
+      <_AclWorkerHost Include="@(_AclWorkerAssembly->'%(RootDir)%(Directory)%(Filename).deps.json')" />
+      <_AclWorkerHost Include="@(_AclWorkerAssembly->'%(RootDir)%(Directory)%(Filename).runtimeconfig.json')" />
+    </ItemGroup>
+  </Target>
+  <Target Name="CopyAclWorkerHostToOutput" AfterTargets="Build" DependsOnTargets="ResolveAclWorkerHostFiles">
+    <Copy SourceFiles="@(_AclWorkerHost)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="IncludeAclWorkerHostInPublish" AfterTargets="ComputeFilesToPublish" DependsOnTargets="ResolveAclWorkerHostFiles">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_AclWorkerHost)" RelativePath="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

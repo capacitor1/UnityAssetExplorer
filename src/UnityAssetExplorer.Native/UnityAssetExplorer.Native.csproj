@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>UnityAssetExplorer.Native</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\UnityAssetExplorer.Core\UnityAssetExplorer.Core.csproj" />
+    <Content Include="..\..\native\win-x64\d3dcompiler_47.dll" Link="native\win-x64\d3dcompiler_47.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\native\win-x64\AnimeStudio.Ooz.dll" Link="native\win-x64\AnimeStudio.Ooz.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\native\win-x64\AnimeStudio.FBXNative.dll" Link="native\win-x64\AnimeStudio.FBXNative.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\Animation\Acl\Artifacts\AnimeStudio.ACL.DB.dll" Link="native\win-x64\AnimeStudio.ACL.DB.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\Animation\Acl\Artifacts\AnimeStudio.ACL.ZZZV2.dll" Link="native\win-x64\AnimeStudio.ACL.ZZZV2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\native\win-x64\AnimeStudio.ACL.SR.dll" Link="native\win-x64\AnimeStudio.ACL.SR.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\native\win-x64\libwinpthread-1.dll" Link="native\win-x64\libwinpthread-1.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\licenses\**\*" Link="licenses\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

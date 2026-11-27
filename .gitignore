@@ -1,0 +1,17 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.cache
+BenchmarkDotNet.Artifacts/
+TestResults/
+artifacts/
+dist/
+samples/
+reference/
+storage/
+Maps/
+*.tmp
+*.temp

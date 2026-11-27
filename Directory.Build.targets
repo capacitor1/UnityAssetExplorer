@@ -1,0 +1,4 @@
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)src\UnityAssetExplorer.AclWorker\BuildHost.targets"
+          Condition="'$(MSBuildProjectName)' == 'UnityAssetExplorer.App'" />
+</Project>

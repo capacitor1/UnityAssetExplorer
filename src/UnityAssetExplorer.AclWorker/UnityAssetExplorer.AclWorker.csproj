@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>UnityAssetExplorer.AclWorker</RootNamespace>
+    <AssemblyName>UnityAssetExplorer.AclWorker</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\UnityAssetExplorer.Native\UnityAssetExplorer.Native.csproj" />
+  </ItemGroup>
+</Project>

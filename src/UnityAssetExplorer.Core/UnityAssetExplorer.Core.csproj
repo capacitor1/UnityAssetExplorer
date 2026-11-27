@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>UnityAssetExplorer.Core</RootNamespace>
+    <AssemblyName>UnityAssetExplorer.Core</AssemblyName>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- LZMA blocks. Managed port of the 7-Zip LZMA SDK (public domain); see THIRD-PARTY-NOTICES.md. -->
+    <PackageReference Include="K4os.Compression.LZ4" Version="1.3.8" />
+    <PackageReference Include="K4os.Compression.LZ4.Streams" Version="1.3.8" />
+    <PackageReference Include="KevInc.CrnLib" Version="0.2.4" />
+    <PackageReference Include="LZMA-SDK" Version="22.1.1" />
+    <!-- Zstd blocks. Managed port; see THIRD-PARTY-NOTICES.md. -->
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+    <!-- BC4/BC5/BC6H decoding (pure managed); see THIRD-PARTY-NOTICES.md. -->
+    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
+    <!-- ETC1/ETC2, ASTC and PVRTC decoding (pure managed); see THIRD-PARTY-NOTICES.md. -->
+    <PackageReference Include="AssetRipper.TextureDecoder" Version="2.7.0" />
+    <!-- Inspection-only assembly metadata; no code execution. -->
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.15" />
+    <!-- Optional MonoScript source reconstruction; decompiles managed IL only, never executes it. -->
+    <PackageReference Include="ICSharpCode.Decompiler" Version="11.2.0.10050" />
+    <!-- Managed CSspv-derived disassembler (BSD-2-Clause), no native dependency. -->
+    <PackageReference Include="AssetRipper.Disassembly.SpirV" Version="1.1.0" />
+    <!-- FSB5/FSB4 container parsing and codec rebuilders; see THIRD-PARTY-NOTICES.md. -->
+    <PackageReference Include="Fmod5Sharp" Version="3.1.0" />
+    <!-- Override IndexRange's vulnerable Bcl.Memory 9.0.0 transitive pin. -->
+    <PackageReference Include="Microsoft.Bcl.Memory" Version="10.0.15" />
+    <!-- Managed WAV/MP3/Ogg conversion for the optional AudioClip WAV export. -->
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+    <!-- Managed PNG decode for model-preview textures (no System.Drawing in Core). -->
+    <PackageReference Include="StbImageSharp" Version="2.30.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Games\Genshin\Data\Blb3Tables.json" />
+    <EmbeddedResource Include="Games\Genshin\Data\GenshinLiveLegacyTables.json" />
+    <EmbeddedResource Include="Games\Arknights\Data\EndfieldVfsTables.json" />
+    <EmbeddedResource Include="Games\Hsr\Data\HsrMr0kTables.json" />
+    <EmbeddedResource Include="Games\Zzz\Data\ZzzMhyTables.json" />
+  </ItemGroup>
+
+</Project>
