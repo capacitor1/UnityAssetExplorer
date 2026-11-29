@@ -14,6 +14,8 @@ public static class SkinnedMeshRendererLayoutHints
     public const string OpaqueTrailerSize = "skinnedMeshRenderer.opaqueTrailerSize";
     /// <summary>A float sorting fudge follows the bone pointer array and precedes blend-shape weights.</summary>
     public const string HasSortingFudge = "skinnedMeshRenderer.hasSortingFudge";
+    /// <summary>The root bone pointer and local AABB/dirty flag are absent (BH3 stock layout).</summary>
+    public const string HasNoRootBoneFields = "skinnedMeshRenderer.hasNoRootBoneFields";
 }
 
 /// <summary>Renderer materials, mesh, bone pointers and blend-shape weights; no geometry is decoded here.</summary>
@@ -69,7 +71,9 @@ public sealed record SkinnedMeshRendererView(
             bufferSize: (int)Math.Min(source.Length, 4096), cancellationToken: cancellationToken);
         var pptrSize = fileVersion >= 14 ? 12 : 8;
         var sortingFudge = hints?.GetBool(SkinnedMeshRendererLayoutHints.HasSortingFudge) == true ? 4 : 0;
-        var skinTail = (version.AtLeast(4, 3) ? 4 + pptrSize + 28L : 0) + sortingFudge;
+        var hasRootBoneFields = hints?.GetBool(SkinnedMeshRendererLayoutHints.HasNoRootBoneFields) != true;
+        var rootBoneBytes = hasRootBoneFields ? 4 + pptrSize + 28L : 0;
+        var skinTail = (version.AtLeast(4, 3) ? rootBoneBytes : 0) + sortingFudge;
         var renderer = RendererReader.Read(cursor, version, fileVersion, targetPlatform, hints,
             8 + pptrSize + 4 + skinTail + trailerSize);
         cursor.Skip(4); // m_Quality
@@ -85,13 +89,16 @@ public sealed record SkinnedMeshRendererView(
         PPtr root = default;
         if (version.AtLeast(4, 3))
         {
-            var weightCount = cursor.ReadCount(4, trailingBytes: pptrSize + 28L + trailerSize);
+            var weightCount = cursor.ReadCount(4, trailingBytes: (hasRootBoneFields ? pptrSize + 28L : 0) + trailerSize);
             weights = new float[ArrayCapacity.Length(weightCount)];
             for (var i = 0; i < weights.Length; i++) weights[i] = cursor.ReadSingle();
-            root = PPtr.Read(ref cursor, fileVersion);
-            cursor.Skip(24); // local AABB
-            cursor.Skip(1); // m_DirtyAABB
-            cursor.Align(4);
+            if (hasRootBoneFields)
+            {
+                root = PPtr.Read(ref cursor, fileVersion);
+                cursor.Skip(24); // local AABB
+                cursor.Skip(1); // m_DirtyAABB
+                cursor.Align(4);
+            }
         }
         if (cursor.Remaining != trailerSize)
             throw new InvalidDataException($"SkinnedMeshRenderer layout consumed {cursor.Position} of {cursor.Length} bytes; " +

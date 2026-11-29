@@ -88,11 +88,11 @@ FileSource (SafeFileHandle+RandomAccess)
   输出；匹配路径变化时失效，原子 move 仍不覆盖。缓存不跨 writer/批次，不是资源配额。
 - PNG 固定 IDAT 缓冲/分块；不整图+整 PNG 双份。
 - Preview 文本 UTF-16 + 64-bit 行索引；图片按窗口/mip；二进制只格式化可见区。
-- 音频 WAV、视频 MP4 和 FBX 输出/预览使用真实文件；媒体临时文件走 `TempCache.CreateFile`，
-  不复制到独立缓存树。AudioClip 预览例外：WAV/peaks 写入 pinned VFS extent，仅在
-  `WriteWav` 需要可 seek 头部回填时使用 session media 目录临时文件，完成后删除；
-  播放用 `WaveFileReader(SourceReadStream)`。VideoClip 仍保留真实文件（MediaFoundation/
-  WebView2 限制）。
+- 音频 WAV、视频 MP4、音频 ISOBMFF 和 FBX 输出/预览使用真实文件；媒体临时文件走
+  `TempCache.CreateFile`，不复制到独立缓存树。AudioClip 的 FSB 预览例外：WAV/peaks 写入
+  pinned VFS extent，仅在 `WriteWav` 需要可 seek 头部回填时使用 session media 目录临时文件，
+  完成后删除；播放用 `WaveFileReader(SourceReadStream)`。VideoClip 与 ISOBMFF 音频保留真实
+  文件（WebView2 只接受真实路径），Dispose 即删除。
 - 预览/导出共享 session cache/Atlas/程序集准备；切换选择取消旧任务。
 - ACL client 使用独立 Console 单请求进程；每 decoder 的只读 DLL lease 避免重复 parent
   identity 检查及运行中替换，Dispose 释放。解码结果 cache/worker 内存仍由单请求 owner 回收。

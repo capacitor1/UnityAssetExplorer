@@ -25,7 +25,10 @@ public static class AnimationClipYamlWriter
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(clip);
         cancellationToken.ThrowIfCancellationRequested();
-        if (clip.Source.HasEncodedAnimation && !clip.EncodedCurvesDecoded) throw AclAnimationData.DecoderUnavailable();
+        if (clip.Source.HasEncodedAnimation && !clip.EncodedCurvesDecoded)
+            throw clip.Source.QuantizedClip is not null
+                ? QuantizedClipData.DecoderUnavailable()
+                : AclAnimationData.DecoderUnavailable();
         names ??= new();
         var source = clip.Source;
         var packedPaths = new HashSet<string>(source.CompressedRotations.Count, StringComparer.Ordinal);

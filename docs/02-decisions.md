@@ -1,6 +1,7 @@
 # 02 — 当前有效决策
 
-> v0.1.0 收尾版。编号是稳定 ID；本文只列仍约束实现的决策，部分早期决策已固化到代码，不再单列。
+> v0.2.0 已完成（2026-11-30，待用户审核后发布）。编号是稳定 ID；本文是决策日志，记录
+> “为什么”；当前能力/格式以 `04`/`13`/`11` 为准。
 > “已确认事项”记录无需独立编号、但不应再反复讨论的结论。
 
 ## 基础
@@ -59,7 +60,8 @@
 
 ## GUI / 预览 / 设置
 
-- **D-056 GUI**：AnimeStudio 式布局；App 只接 Core 已有能力；Maps 未实现不占位。
+- **D-056 GUI**：AnimeStudio 式布局；App 只接 Core 已有能力；Maps 由独立 Map 程序实现
+  （D-137），App 不内置 Map 逻辑。
 - **D-072 设置/进度/诊断**：设置固定 `<程序>/storage/settings.json`；Managed 目录仅 session；
   导出显示真实项目进度；Diagnostics 三列并提供完整异常详情/复制；Options 使用分页。
 - **D-097 Options 页面密度**：固定显示的选项名称必须精简（必要时缩写），完整解释放在
@@ -105,8 +107,9 @@
 ## 发布、许可与安全
 
 - **D-091 发布与许可布局**：`publish.ps1` 只发布，不运行任何测试。dist 根目录只放主程序、
-  Console ACL 宿主的四个文件及其清单/共享依赖、README 与依赖目录（`native/win-x64`；
-  需要时保留 `runtimes/win-x64`）；项目 LICENSE、`THIRD-PARTY-NOTICES.md`、第三方许可和源码保留文件
+  独立 Map 程序及其 SQLite 运行时、Console ACL 宿主的四个文件及其清单/共享依赖、README
+  与依赖目录（`native/win-x64`；需要时保留 `runtimes/win-x64`）；项目 LICENSE、
+  `THIRD-PARTY-NOTICES.md`、第三方许可和源码保留文件
   统一在 `licenses/`。Ooz 只保留 `LICENSE.txt` + 单一 `OozCorrespondingSource.zip`
   （含对应源码、SIMDe 声明、构建脚本）；ACL 保留三份 MIT，以及 `DatabaseSource.zip` 与
   `ZzzV2Source.zip` 两个源码归档。不得把许可文本散落在 DLL 旁边。
@@ -302,3 +305,175 @@
   media 目录中的临时物理文件，完成后复制进 TempCache 并删除临时文件；播放用
   `WaveFileReader(SourceReadStream)`，不再保留 WAV/peaks 物理文件。VideoClip 因
   MediaFoundation/WebView2 只接受真实路径，继续使用 `TempCache.CreateFile`。
+
+## v0.2.0 增量
+
+- **D-130 通用 UnityCN 插件与 key 列表**：`unity.cn`（显示名 `Unity (CN)`）是独立
+  `GamePlugin`，复用 `Formats/Container/Bundle/UnityCnCipher` 与标准 `UnityFsBundle`；
+  `UnityFsBundle.Open` 新增可选 `UnityCnKey`，按 `unityRevision` 选择 0x400/0x200 加密
+  flag（legacy 0x200 不再当作 blocks-info padding），记录后按版本对齐，LZ4/LZ4HC 加密块
+  解密后再解压。stripped/`0.0.0` 且只有 0x200 时先尝试签名，识别失败才回退为 padding，
+  避免把现代 padding 误读成 0x46 记录。AP 的 `enc.azurepromilia` 容器路径保持不变。
+  key 单独存放于 `<程序目录>/storage/cnkeys.json`，格式为 `[{id,name,key}]`（只保留 AnimeStudio
+  的显示名与 16-byte hex key，丢弃未使用的 ID；`id` 是内部随机小写 GUID）。Settings 只保存
+  选中项的 `UnityCnKeyId` GUID 字符串（全 0 GUID 表示未选择，非 GUID 视为无效设置并修复）；
+  选择 Unity (CN) 后没有 key 时不允许加载，拖入/打开文件会提示并自动打开
+  `Select UnityCN Key`，用户取消则本次不加载。该窗口可增/改/删 key，OK 时原子写回该 JSON。
+  发布脚本与 App 内容项都会携带仓库 `storage/cnkeys.json` 种子。
+  App 通过 `GamePluginDescriptor.RequiresUnityCnKey` 识别该加载前提，不硬编码插件 ID。
+  非 AP 的版本变体属理论实现（D-077），未用真实样本复测；AP 已证明底层解密器可用。
+
+- **D-131 导出分组新增源文件与平铺**：`ExportLayout` 增加 `BySourceFileName`（2）与
+  `Flat`（3）。前者用 `AssetFile.SourcePath` 的根输入文件名（含扩展名，例如
+  `settingsui.bundle/`）作为唯一子目录，不是内部 CAB/SerializedFile 节点名；后者返回空
+  目录，文件直接写在导出根。`AssetFile` 为此保存 `SourcePath`/`SourceFileName`。
+  两个新布局仍走同一条 `SuggestPath` → `ExportCommitPlan` → `ExportFileWriter`：
+  并行同路径先按请求序提交，再用 SHA-256 判重，内容不同则 ` (0)`/` (1)` 编号；
+  未增加任何配额或跨批次缓存。Animator 等必须多文件的导出仍保留自己的模型子目录。
+  Options 的 Grouping 下拉按枚举值映射，未知旧值回落 ByTypeName。
+
+- **D-132 会话级自定义 Unity 版本**：`AssetSession.Create(..., unityVersionOverride)` 把宿主
+  选择的版本应用到该会话每个 SerializedFile 的 `SerializedFileReadOptions.UnityVersionOverride`；
+  不写入 `settings.json`，只在当前 GUI 进程生命周期内有效。优先级固定为：
+  `GamePlugin.FixedUnityVersion` > 会话 override > 文件自身/`ISerializedFilePolicy` 提供的
+  版本。AP 声明固定 `2022.3.62f3`；`GamePluginDescriptor.FixedUnityVersion` 让宿主无需构造
+  插件即可显示。`Options ▸ Custom Unity Version...` 显示当前会话已加载版本（按版本聚合文件
+  数）；非固定插件可编辑/清空，修改仅在下一次加载生效，当前会话不追溯；固定插件显示固定值
+  并只读、禁用 `Use file version`。切换 Game Plugin 后清除手动版本（无论切换到哪个插件）。
+  输入要求前三段为数字 `major.minor.patch`，后缀原样保留（支持 Unity 中国版 `f1c1`
+  以及额外点/元数据）；空值表示使用文件自身版本，含空白或前两段非数字则拒绝。
+  多个文件仍共享同一会话版本，不可能出现“只覆盖一部分”的静默行为。
+
+- **D-133 应用图标统一**：`App/Ui/AppIcon` 一次性从嵌入资源 `Unity.ico` 加载共享 `Icon`；
+  主窗口以及所有自有弹窗（`ProfileDialog`、`UnityCnKeyDialog`、`UnityCnKeyEditDialog`、
+  `UnityVersionDialog`、`ExportOptionsDialog`、`DiagnosticsDialog`、`AboutDialog`）都显式
+  赋同一个实例，不再回落 WinForms 默认图标。共享实例活到进程结束，不随窗口销毁。
+
+- **D-134 理论格式边界**：`ETC_RGB4_3DS` 按普通 ETC1、`ETC_RGBA8_3DS` 按 ETC2A8 解码
+  （AnimeStudio 与第三方 PICA200 解码器均按透明容器内的普通 ETC1/ETC2 alpha 处理；若真实
+  3DS 样本显示额外 tiling 再修正）；这是本批新增的 3DS 支持。`ETC2_RGBA8Crunched` 不实现：
+  `KevInc.CrnLib` 0.2.4 只暴露 DXT/ETC1(8bpp)，没有 ETC2 alpha(16bpp)，
+  `AssetRipper.TextureDecoder` 不含 Crunch，且无样本可验证 native 移植。平台 swizzle 不
+  实现：Unity 无官方布局文档，AnimeStudio 只有 XBOX360 字节交换，Switch/PS4 等来源互相
+  矛盾；不按文件名/内容猜测。
+  音频新增 PCM24/PCMFLOAT 的 WAV 重建，以及 FSB MPEG 帧直出为 MP3 后交给 NAudio 解码
+  （FMOD 的 MPEG sample 数据本身就是 MP3 帧，python-fsb5 同语义）。VAG/HEVAG/XMA/AAC/
+  AT9/XWMA/CELT/OPUS 没有可靠托管解码器：WAV 转换明确提示改用原始负载导出；原始负载始终
+  按真实容器后缀导出（D-145）。VideoClip 保持原始数据直出，官方 H.264/VP8/H.265 编码不做
+  转码或重封装。
+
+- **D-135 RayTracing 程序 opaque 保留**：RayTracing 是 Unity 通用 `ShaderGpuProgramType`
+  (31) 和 `SerializedProgram.progRayTracing`，不是 ZZZ 私有格式；但它没有
+  `ShaderCompilerPlatform` 映射，AnimeStudio 也只解析不导出。没有任何可靠资料说明其平台
+  归属，禁止猜测 D3D11/PS5。UAE 在全部 platform 表（含 per-platform blob）中按
+  `(blobIndex, programType)` 寻找自身类型为 RayTracing 的记录；多个候选的代码长度/hash
+  必须一致，否则拒绝保留。命中后只在 `Program "rtp"` 内写注释 + Base64 原始字节
+  （不反汇编、不伪造 SubProgram platform）；未命中保留原 warning。该路径无真实样本，属
+  理论实现。
+
+- **D-136 HSR CBT2 独立插件**：`hoyo.hsr.cbt2`（Honkai: Star Rail CBT2）作为与
+  `hoyo.hsr` 并列的显式插件，复用 ENCR/Mr0k 容器与 private type names，但按 CBT2 实测
+  布局覆盖类型差异：AnimationClip 仍是 HSR `MHYACLClip` + `m_AclClipData` 尾部，但
+  `m_IndexArray` 为 Int32 且事件表后没有 live HSR 的 4 个 opaque 字节；Animator 保留
+  `m_MotionSkeletonMode` 但没有 live HSR 的 16 字节尾；AnimatorController 使用标准 2019
+  behaviour-vector/behaviour/multi-threaded 数组，没有 live HSR 的 16 字节尾；MeshRenderer
+  为 stock 布局；SkinnedMeshRenderer 为 stock + 4 字节 opaque 尾；Shader 为 stock Unity
+  2019 布局，不启用 live HSR 的 Shader 私有扩展。两插件不自动互切，
+  必须由用户显式选择，避免混用导致 AnimationClip 错位。
+
+- **D-137 Map 独立程序**：Map 拆为独立 WinForms `UnityAssetExplorer.Map.exe`，App 菜单只
+  通过命令行启动，不内置 Map 逻辑。Map 直接引用 Core、Native 与 SQLite（SQLite 不经过
+  Native）；Map 文件是单文件 SQLite `.uaemap`，保存插件 ID/显示名、创建时间、根路径、
+  Incomplete、源/单元/SerializedFile/对象/引用/容器/类型统计/错误/警告，以及源文件与
+  对象的 SHA-256 BLOB。对象行保存 `source + unitOffset/unitLength + nodePath + pathId`，
+  导出时通过 Core `AssetSession.LoadRanges` 只打开目标内部单元。第一/二期包含离线浏览、
+  搜索、源定位、选择性导出、文件级/对象级引用、反向引用、依赖闭包、orphan/duplicate 查询；
+  Unity (CN) 的 key 只在建图/导出时由宿主选择，不写入 Map；DIFF/增量留待第三期。
+
+- **D-138 Arknights 普通插件与私有块压缩能力**：新增 `enc.arknights`（与
+  `enc.arknights.endfield` 独立）。普通 Arknights 包是标准 UnityFS v8，只有数据块
+  flags 4/5 使用私有 LZ4：token 低 nibble 为 literal 长度、高 nibble 为 match 长度，
+  两字节 match offset 大端；blocks-info 与 flags 0 的块保持标准路径。Core 只新增具名能力
+  `IBundlePrivateBlockCodec`（`UnityFsBundle.Open(privateBlocks:)`），由插件决定哪些
+  flag 属于自己并完成解码，Core 不出现游戏名；标准 LZ4/LZMA/Zstd 行为不变。Arknights
+  AssetBundle 的 `m_PathFlags` 在 `m_ExplicitDataLayout` 之后而非 `m_Name` 之后，插件以
+  `assetBundle.noPathFlagsAfterName=true` 关闭早期探测，避免 preload/container 错位。
+  私有解码器与流式 history ring 位于 `Games/Arknights/Compression/`；`samples/Arknights`
+  3 个 `.ab`、1,591 条目、0 diagnostics，82/82 Texture2D、189/189 Shader、3/3 AssetBundle
+  读取通过。
+
+- **D-139 Honkai Impact 3rd 插件、加密 UnityFS 与 MHY ACL**：新增 `hoyo.bh3`。文件是
+  多个独立 UnityFS unit 串接；每个 unit 的 `u32 key`（大端）> 11 时用 XORShift128 解密
+  header，字段顺序为 flags/size/uncompressedInfo/compressedInfo，unit 语义固定 version 6。
+  数据块支持 0=None、3=LZ4HC、5=Lz4Mr0k；BH3 Mr0k 使用专属 key 集并在 key1 上执行 SBox
+  预变换。2017.4 类型布局由 `Bh3AssetHintProvider` 显式声明：Animator 追加 FBIKAvatar、
+  Mesh high-precision/metrics/optimized、Renderer BH3 控制块 + highest mip + 4B opaque、
+  SMR root/AABB + 4B opaque、AnimationClip `MHYACLClip`。AnimatorController clip 表后的
+  未知尾段按 opaque 保留。ACL 新增 `AnimeStudio.ACL.MHY.dll`（SHA-256
+  `8CEAA1B2...476AF`）与 `UAEACL05` 单请求 worker；每次 decode 新进程，避免 MHY DLL 的
+  进程内状态问题和 AS 的 `ACLLibs.ACL` 类型初始化失败。`samples/BH3` 833 unit、39,857
+  条目、0 diagnostics；253/253 clip 解析、236/236 非空 clip 解码（736,453 条曲线）。
+
+- **D-140 BH3 v9.2 Shader 哨兵、未压缩 blob 与流式资源探测**：v9.2 的 Shader
+  `compressedBlob` 以 4 字节 `-1` 哨兵开头，真正的 blob-data-block 数组紧随其后；插件声明
+  `shader.blobDataBlocksAfterSentinel` 后 48/48 样本精确消费。v9.2 的 program blob 同时是
+  未压缩的（所有 segment 的 compressedLength==decompressedLength，LZ4 解码返回 0），插件
+  声明 `shader.uncompressedBlob`，`ShaderBlobStore` 直接按 decompressedLength 切片；
+  48/48 Shader 预览/文本导出通过。`.resS`/`.resource` 是流式资源，任意字节可能偶然满足
+  SerializedFile 形状；session 在 `FileProbe` 之前按节点路径排除，避免误报 version 28/
+  endianess 80/metadata 0。4 个 v9.2 实包 3,133 unit、267,601 条目、0 diagnostics；
+  804/804 标准非 ACL clip、325/325 Animator、120/120 AnimatorController、287/287 Mesh、
+  324/324 SMR 读取通过。
+- **D-141 GuiLongChao 私有记录、链接 LZ4 与块前缀旋转**：新增 `enc.guilongchao`。`.dab`
+  按 header.size 串接 UnityFS unit；12-byte 私有记录（`u32` + 8 bytes）转置 nibble 得到
+  16 项旋转表，无标准 UnityCN 签名/Index。blocks-info 与数据块是一条链接 LZ4 流：64 KiB
+  历史初始全零，后续块以前序解压尾部为字典；`Lz4BlockDecoder` 的字典重载必须使用 K4os
+  的 `(source, target, dictionary)` 参数顺序，并使用调用方 64 KiB 历史缓冲区而不复制。
+  数据块 `0x100` 且 LZ4 时仅旋转每块前 20 个 LZ4 chunk 的控制字节；chunk 序号从块表
+  序号起算。AssetBundle `m_PathFlags` 位于 `m_ExplicitDataLayout` 后，插件设置
+  `assetBundle.noPathFlagsAfterName`。AnimationClip 的 `m_QuantizedClip`/`m_PredictClip`
+  由 TypeTree 字段检测并完整消费；仅 quantized 有样本的 clip 保留原字节、预览/ANIM 明确
+  未解码，不生成空动画（与 ACL opaque 策略一致）。
+
+- **D-142 UnityFS Fake Header 显式插件**：新增 `unity.fsfakeheader`（显示名
+  `Unity (FS Fake Header)`）。插件对流式扫描整个输入，取**第一个** `UnityFS`（7 字节 ASCII）
+  所在 offset，从该处切片后交给标准 `UnityFsBundle`；签名之前的前缀不解释、不剥除内容，
+  也不做其它兼容或多种猜测。`header.size` 是相对签名处的包长度（与 AnimeStudio
+  `BundleFile` 的 `bundle byte length from signature` 一致），因此切片长度为
+  `file.Length - offset`。容器包装只为把 `InputLength` 上报为 `offset + header.size`，
+  避免 session 把私有前缀当成串接单元再展开一次；其余节点/块行为与标准 UnityFS 完全相同。
+  采用背景：最新版 Reverse:1999 实包在 `UnityFS` 前另有 8 字节私有前缀，AnimeStudio 的
+  `GameType.Reverse1999`（整文件单字节 XOR、key 由文件名计算）不匹配，而 AS 的 Fake Header
+  路径可正常加载；`unity.standard` 要求签名在 offset 0，故无法打开该类文件。该扫描是**用户
+  显式选择插件**的输入变换，不进入自动识别路径，`unity.standard` 行为不变（D-077 的自动
+  探测禁令不受影响）。
+
+- **D-143 标准 GZIP 与 UnityWebData 容器（无游戏插件）**：`unity.standard` 新增
+  `Formats/Container/Gzip/GzipContainerHandler` 与
+  `Formats/Container/Web/{UnityWebDataLayout,UnityWebDataContainerHandler}`。
+  GZIP 走 `GZipStream` 流式解压到 `TempCache`（未知长度写入，不整包进内存），只暴露一个
+  `gzip` 节点，由 session 重新探测（UnityFS / UnityWebData / SerializedFile / 嵌套 gzip）；
+  `InputLength` 为压缩源长度。`FileProbe` 新增 `FileKind.UnityWebData`，且必须在旧
+  `UnityWeb` 前缀之前判断，否则 `UnityWebData1.0` 会被当成 UnityWeb bundle。
+  UnityWebData 布局：`UnityWebData1.0\0` + `u32 headerSize`（**块内绝对**偏移，等同首文件
+  起点）+ 条目 `u32 offset / u32 size / u32 pathLength / path(UTF-8)`；节点数据保持懒切片，
+  `InputLength = max(headerSize, max(offset+size))`，多块串接复用 session 的余量展开。
+  .NET 10 的 `GZipStream` 支持连接多个 member，member 之后的尾随字节被忽略（实测）。
+  `samples/game.data` 42,868,055 B → 53,018,361 B、6 条目、431 ms、0 error。
+
+- **D-144 流式资源可向父容器解析**：`OpenWork` 新增 `ContainerChain`（内层→外层），
+  `InputLoad.ResolveExternal` 依次查当前容器、祖先容器、文件系统/外部索引。原因是 WebGL
+  `.data` 内 `data.unity3d`（UnityFS）的 AudioClip 以 `sharedassets0.resource` 为资源名，
+  该节点与 `data.unity3d` **同级**、位于外层 UnityWebData 容器；旧实现只查当前 bundle，
+  60/60 AudioClip 报 `Audio resource ... was not found`。补充祖先链后 60/60 全部读取
+  （22,461,930 B）。单层容器与根文件没有祖先，查找顺序与之前一致。
+
+- **D-145 AudioClip 按真实容器导出与 ISOBMFF 音频预览**：`AudioClipExportFormat.OriginalFsb`
+  更名为 `OriginalPayload`（值仍为 0；旧 settings 的字符串由 `FallbackEnumConverter` 回落
+  默认值）。新增 `AudioClipPayload`/`AudioClipView.Payload`：只读负载前 12 字节判定容器——
+  `FSB4/FSB5`→`.fsb`、第 4-7 字节 `ftyp`→`.mp4`、`RIFF/WAVE`→`.wav`、`OggS`→`.ogg`、
+  `ID3`/MPEG 同步→`.mp3`、ADTS→`.aac`、未知→`.bin`。导出路径与 WAV 提示都来自该值，不再
+  硬编码 `.fsb`。预览：ISOBMFF 负载（WebGL AAC）抽到 TempCache 物理文件，直接复用 VideoClip
+  的 WebView2 播放路径；`VideoPreviewData` 改为 `(name, extension, file)`，不再要求
+  `VideoClipView`。WAV 转换仍只支持 FSB4/FSB5。实测 `samples/game.data` 的 60/60 AudioClip
+  都是 `ftyp mp42`：导出/预览均为 `.mp4`，不再显示“不是 FSB”的提示。

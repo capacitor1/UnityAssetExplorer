@@ -7,7 +7,7 @@ namespace UnityAssetExplorer.Core.Formats.Container.Bundle;
 /// Unity "CN" bundle encryption shared by several Chinese builds. The bundle header carries two
 /// AES-ECB protected 16-byte records: a signature ("#$unity3dchina!@") and an info block that
 /// derives two nibble substitution tables. Data blocks whose block flags include
-/// <see cref="UnityCnEncryption.BlockEncryptedBit"/> are decrypted with a length-prefixed walk over
+/// <see cref="BlockEncryptedBit"/> are decrypted with a length-prefixed walk over
 /// those tables before their normal decompression.
 /// </summary>
 /// <remarks>
@@ -19,6 +19,12 @@ public sealed class UnityCnCipher
     /// <summary>Block flag bit that marks an encrypted data block.</summary>
     public const ushort BlockEncryptedBit = 0x100;
 
+    /// <summary>Standard Unity China bundle signature.</summary>
+    public const string StandardSignature = "#$unity3dchina!@";
+
+    /// <summary>Manjuu variant signature; the algorithm is otherwise identical.</summary>
+    public const string ManjuuSignature = "#$manjuuunity*!@";
+
     private readonly byte[] _index;
     private readonly byte[] _sub;
 
@@ -29,12 +35,106 @@ public sealed class UnityCnCipher
     }
 
     /// <summary>
+    /// Selects the archive-flag variant for the given Unity revision string and reports whether a
+    /// UnityCN record is present. Older Unity builds reuse the padding bit (0x200) as the
+    /// encryption flag, matching AnimeStudio's version table.
+    /// </summary>
+    public static UnityCnArchiveState ResolveArchiveState(string unityRevision, BundleArchiveFlags flags)
+    {
+        var hasPadding = (flags & BundleArchiveFlags.BlockInfoNeedPaddingAtStart) != 0;
+        var hasExplicit = (flags & (BundleArchiveFlags.UnityCnEncryption |
+            BundleArchiveFlags.UnityCnEncryption2)) != 0;
+        if (!hasPadding && !hasExplicit)
+        {
+            return new UnityCnArchiveState(false, false);
+        }
+
+        var known = TryParseRevision(unityRevision, out var major, out var minor, out var patch);
+        var legacy = known && major > 0 && IsLegacyRevision(major, minor, patch);
+        if (hasExplicit)
+        {
+            return new UnityCnArchiveState(true, legacy);
+        }
+
+        // 0x200 is the padding bit in modern archives and the encryption flag in old archives.
+        // A stripped/zero/unknown revision cannot decide that; try the record signature and fall
+        // back to padding only when no UnityCN record can be recognized.
+        if (!known || major == 0)
+        {
+            return new UnityCnArchiveState(false, false, TryRecord: true);
+        }
+
+        return new UnityCnArchiveState(legacy, legacy);
+    }
+
+    private static bool IsLegacyRevision(int major, int minor, int patch) =>
+        major < 2020 ||
+        (major == 2020 && minor == 3 && patch <= 34) ||
+        (major == 2021 && minor == 3 && patch <= 2) ||
+        (major == 2022 && minor == 3 && patch <= 1);
+
+    private static bool TryParseRevision(string revision, out int major, out int minor, out int patch)
+    {
+        Span<int> parts = stackalloc int[3];
+        var found = 0;
+        var value = 0;
+        var inNumber = false;
+        foreach (var c in revision)
+        {
+            if (char.IsAsciiDigit(c))
+            {
+                value = checked(value * 10 + (c - '0'));
+                inNumber = true;
+                continue;
+            }
+
+            if (!inNumber) continue;
+            parts[found++] = value;
+            value = 0;
+            inNumber = false;
+            if (found == parts.Length) break;
+        }
+
+        if (inNumber && found < parts.Length)
+        {
+            parts[found++] = value;
+        }
+
+        major = found > 0 ? parts[0] : 0;
+        minor = found > 1 ? parts[1] : 0;
+        patch = found > 2 ? parts[2] : 0;
+        return found > 0;
+    }
+
+    /// <summary>
+    /// Attempts to recognize a UnityCN record without advancing <paramref name="position"/> when
+    /// the signature is not one of <paramref name="signatures"/>. Used only for the ambiguous
+    /// 0x200-with-stripped-revision case, where the same bit may be blocks-info padding.
+    /// </summary>
+    public static bool TryRead(ReadOnlySpan<byte> data, ref int position, ReadOnlySpan<byte> key,
+        IReadOnlyList<string> signatures, out UnityCnCipher? cipher)
+    {
+        var original = position;
+        try
+        {
+            cipher = Read(data, ref position, key, signatures);
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            position = original;
+            cipher = null;
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Reads the UnityCN header record at <paramref name="position"/> and derives the tables.
     /// <paramref name="key"/> is the raw 16-byte AES key from the game. <paramref name="signatures"/>
     /// are the accepted decoded signature strings; an unknown signature is rejected.
     /// </summary>
     public static UnityCnCipher Read(ReadOnlySpan<byte> data, ref int position, ReadOnlySpan<byte> key,
-        ReadOnlySpan<string> signatures)
+        IReadOnlyList<string> signatures)
     {
         if (key.Length != 0x10)
         {

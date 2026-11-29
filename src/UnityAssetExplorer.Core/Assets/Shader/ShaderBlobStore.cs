@@ -92,6 +92,73 @@ internal sealed class ShaderBlobStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// Best-effort opaque read for a RayTracing program whose metadata does not identify a
+    /// ShaderCompilerPlatform. Every platform layout is considered, including per-platform blob
+    /// layouts. When more than one platform exposes an entry at the same index, all candidates
+    /// must have identical code length and fingerprint; otherwise the result is refused rather
+    /// than silently preserving bytes from an unrelated platform.
+    /// </summary>
+    internal bool TryReadUnmappedRayTracing(uint blobIndex, ShaderSubProgramReference reference,
+        out ShaderGpuProgram? program)
+    {
+        ShaderGpuProgram? first = null;
+        var firstLength = 0L;
+        var firstFingerprint = 0UL;
+        for (var platform = 0; platform < _shader.Platforms.Count; platform++)
+        {
+            try
+            {
+                var candidate = ReadProgram(platform, blobIndex, 0, reference);
+                if (candidate.Type != ShaderGpuProgramType.RayTracing) continue;
+                var length = candidate.Code.Length;
+                var fingerprint = Fingerprint(candidate.Code);
+                if (first is null)
+                {
+                    first = candidate;
+                    firstLength = length;
+                    firstFingerprint = fingerprint;
+                }
+                else if (length != firstLength || fingerprint != firstFingerprint)
+                {
+                    // Two platforms disagree on the bytes behind the same metadata index. Do not
+                    // guess which one belongs to the RayTracing program.
+                    program = null;
+                    return false;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
+                ArgumentOutOfRangeException or OverflowException or EndOfStreamException)
+            {
+                // A platform that does not contain this index is expected; keep probing.
+            }
+        }
+
+        program = first;
+        return first is not null;
+    }
+
+    private ulong Fingerprint(IRandomAccessSource code)
+    {
+        const int chunkSize = 4096;
+        Span<byte> buffer = stackalloc byte[chunkSize];
+        var hash = 0UL;
+        for (long offset = 0; offset < code.Length;)
+        {
+            _cancellationToken.ThrowIfCancellationRequested();
+            var count = (int)Math.Min(chunkSize, code.Length - offset);
+            code.ReadExactly(offset, buffer[..count]);
+            foreach (var value in buffer[..count])
+            {
+                hash = unchecked(hash * 0x100000001B3) ^ value;
+            }
+
+            offset += count;
+        }
+
+        return hash;
+    }
+
     internal ShaderGpuProgram ReadProgram(int platformIndex, uint blobIndex, int stage = 0,
         ShaderSubProgramReference? reference = null)
     {

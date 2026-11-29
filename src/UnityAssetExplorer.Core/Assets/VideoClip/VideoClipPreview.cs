@@ -40,7 +40,7 @@ public sealed class VideoClipPreview : IAssetPreviewProvider
             context.ReportProgress(new PreviewProgress("Extracting video", 0.2));
             var bytes = view.Export(file.Path, context.CancellationToken);
             context.ReportProgress(new PreviewProgress("Video ready", 1));
-            return AssetPreview.VideoPreview(new VideoPreviewData(view, file),
+            return AssetPreview.VideoPreview(new VideoPreviewData(view.Name, extension, file),
                 $"{view.Name} · {bytes} bytes · {extension}");
         }
         catch

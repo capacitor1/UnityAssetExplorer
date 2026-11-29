@@ -60,6 +60,7 @@ try {
 
     $solution = Join-Path $repoRoot "UnityAssetExplorer.slnx"
     $appProject = Join-Path $repoRoot "src\UnityAssetExplorer.App\UnityAssetExplorer.App.csproj"
+    $mapProject = Join-Path $repoRoot "src\UnityAssetExplorer.Map\UnityAssetExplorer.Map.csproj"
     $dist = Join-Path $repoRoot $DistRoot
     $name = "UnityAssetExplorer-$Version"
     $target = Join-Path $dist $name
@@ -88,6 +89,20 @@ try {
     & dotnet @publishArgs
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed." }
 
+    Write-Host "==> Publish Map to staging" -ForegroundColor Cyan
+    $mapPublishArgs = @(
+        "publish", $mapProject,
+        "-c", "Release",
+        "-r", $Runtime,
+        "-o", $staging,
+        "-p:SelfContained=false",
+        "-p:PublishSingleFile=false",
+        "-p:Version=$Version",
+        "--nologo"
+    )
+    & dotnet @mapPublishArgs
+    if ($LASTEXITCODE -ne 0) { throw "Map publish failed." }
+
     # UAE is win-x64 only. The WebView2 package carries loader DLLs for other
     # architectures; remove those unrelated runtimes from the release.
     $runtimes = Join-Path $staging "runtimes"
@@ -101,6 +116,13 @@ try {
     }
 
     Copy-Item (Join-Path $repoRoot "README.md") $staging
+    $keysSource = Join-Path $repoRoot "storage\cnkeys.json"
+    if (-not (Test-Path $keysSource)) {
+        throw "Published source does not contain storage\cnkeys.json."
+    }
+    $stagingStorage = Join-Path $staging "storage"
+    New-Item -ItemType Directory -Force -Path $stagingStorage | Out-Null
+    Copy-Item $keysSource (Join-Path $stagingStorage "cnkeys.json") -Force
     $licenses = Join-Path $staging "licenses"
     New-Item -ItemType Directory -Force -Path $licenses | Out-Null
     Copy-Item (Join-Path $repoRoot "LICENSE") (Join-Path $licenses "LICENSE")
@@ -116,6 +138,8 @@ try {
 
     $exe = Join-Path $staging "UnityAssetExplorer.exe"
     if (-not (Test-Path $exe)) { throw "Published output does not contain UnityAssetExplorer.exe." }
+    $mapExe = Join-Path $staging "UnityAssetExplorer.Map.exe"
+    if (-not (Test-Path $mapExe)) { throw "Published output does not contain UnityAssetExplorer.Map.exe." }
     foreach ($suffix in @("exe", "dll", "deps.json", "runtimeconfig.json")) {
         if (-not (Test-Path (Join-Path $staging "UnityAssetExplorer.AclWorker.$suffix"))) {
             throw "Published output does not contain UnityAssetExplorer.AclWorker.$suffix."
@@ -123,6 +147,9 @@ try {
     }
     if (-not (Test-Path (Join-Path $staging "native\win-x64"))) {
         throw "Published output does not contain native\win-x64."
+    }
+    if (-not (Test-Path (Join-Path $staging "storage\cnkeys.json"))) {
+        throw "Published output does not contain storage\cnkeys.json."
     }
 
     $backup = Join-Path $dist ".previous-$Version"

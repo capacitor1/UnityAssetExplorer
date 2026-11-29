@@ -6,6 +6,7 @@ public enum FileKind
     SerializedFile,
     UnityFsBundle,
     UnityWebBundle,
+    UnityWebData,
     ResourceFile,
     Gzip,
     Zip,

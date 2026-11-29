@@ -11,11 +11,12 @@ namespace UnityAssetExplorer.Native.Assets.Animation.Acl;
 /// <summary>Reuses the audited official DLL in an isolated, single-request worker. It owns no shared mutable codec state.</summary>
 public sealed class AnimeStudioAclDecoder : IAclDecoder, IDisposable
 {
-    private enum WorkerMode { Normal, Sr, ZzzSplit }
+    private enum WorkerMode { Normal, Sr, Mhy, ZzzSplit }
     private readonly AclDecoderOptions _options; private int _disposed;
     private readonly Lock _identityGate = new();
     private FileStream? _libraryIdentityLease;
     private FileStream? _srLibraryIdentityLease;
+    private FileStream? _mhyLibraryIdentityLease;
     private FileStream? _zzzLibraryIdentityLease;
     private FileStream? _workerIdentityLease;
 
@@ -179,11 +180,63 @@ public sealed class AnimeStudioAclDecoder : IAclDecoder, IDisposable
         finally { StopAndReap(worker); cache?.Dispose(); }
     }
 
+    public IAclDecodedSamples DecodeUniformlySampledMhy(IRandomAccessSource clip,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        ArgumentNullException.ThrowIfNull(clip);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (clip.Length < 12) throw new InvalidDataException("ACL MHY clip is smaller than its header.");
+        using var worker = StartWorker(WorkerMode.Mhy);
+        using var cancel = cancellationToken.Register(static state => Kill((Process)state!), worker);
+        TempCache? cache = null;
+        try
+        {
+            using (var writer = new BinaryWriter(worker.StandardInput.BaseStream, Encoding.UTF8, false))
+            {
+                writer.Write(AclWorker.MhyRequestMagic); writer.Write(clip.Length);
+                SourceExtensions.CopyTo(clip, writer.BaseStream, cancellationToken);
+            }
+            using var reader = new BinaryReader(worker.StandardOutput.BaseStream, Encoding.UTF8, true);
+            if (!reader.ReadBytes(8).AsSpan().SequenceEqual(AclWorker.ResponseMagic))
+                throw new InvalidDataException("ACL MHY worker failed before a valid response (native failure or protocol error).");
+            var status = reader.ReadInt32();
+            if (status != 0) throw new InvalidDataException("ACL MHY worker: " + reader.ReadString());
+            var frames = reader.ReadUInt32();
+            var channels = reader.ReadUInt32();
+            var rate = reader.ReadSingle();
+            if (frames == 0 || channels == 0 || frames > int.MaxValue || channels > int.MaxValue ||
+                !float.IsFinite(rate) || rate <= 0)
+                throw new InvalidDataException("ACL MHY worker returned invalid frame/channel metadata.");
+            cache = new TempCache(_options.Cache);
+            var length = checked(((long)frames + (long)frames * channels) * 4);
+            IRandomAccessSource source;
+            var key = cache.CreateKey("acl-mhy-decoded");
+            using (var target = cache.CreateWriteStream(key, expectedLength: length, cancellationToken: cancellationToken))
+                CopyExactly(reader.BaseStream, target, length, cancellationToken);
+            source = cache.OpenSource(key);
+            if (reader.BaseStream.ReadByte() != -1) throw new InvalidDataException("ACL MHY worker produced undeclared output bytes.");
+            if (!WaitForExit(worker))
+                throw new InvalidDataException("ACL MHY worker did not exit after producing its response.");
+            cancellationToken.ThrowIfCancellationRequested();
+            if (worker.ExitCode != 0) throw new InvalidDataException($"ACL MHY worker exited with code {worker.ExitCode}.");
+            var result = new RawSamples(cache, source, channels, frames, rate);
+            cache = null;
+            return result;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested &&
+            ex is IOException or InvalidDataException or ObjectDisposedException or System.ComponentModel.Win32Exception)
+        { throw new OperationCanceledException(cancellationToken); }
+        finally { StopAndReap(worker); cache?.Dispose(); }
+    }
+
     private Process StartWorker(WorkerMode mode = WorkerMode.Normal)
     {
         var libraryPath = mode switch
         {
             WorkerMode.Sr => _options.SrLibraryPath,
+            WorkerMode.Mhy => _options.MhyLibraryPath,
             WorkerMode.ZzzSplit => _options.ZzzLibraryPath,
             _ => _options.LibraryPath,
         };
@@ -193,6 +246,7 @@ public sealed class AnimeStudioAclDecoder : IAclDecoder, IDisposable
             var libraryLease = mode switch
             {
                 WorkerMode.Sr => _srLibraryIdentityLease,
+                WorkerMode.Mhy => _mhyLibraryIdentityLease,
                 WorkerMode.ZzzSplit => _zzzLibraryIdentityLease,
                 _ => _libraryIdentityLease,
             };
@@ -209,6 +263,7 @@ public sealed class AnimeStudioAclDecoder : IAclDecoder, IDisposable
                     switch (mode)
                     {
                         case WorkerMode.Sr: AclSrLegacyLibrary.ValidateIdentity(libraryPath); break;
+                        case WorkerMode.Mhy: AclMhyLegacyLibrary.ValidateIdentity(libraryPath); break;
                         case WorkerMode.ZzzSplit:
                             AclZzzLibrary.ValidateIdentity(libraryPath);
                             if (_libraryIdentityLease is null)
@@ -236,6 +291,7 @@ public sealed class AnimeStudioAclDecoder : IAclDecoder, IDisposable
                 switch (mode)
                 {
                     case WorkerMode.Sr: _srLibraryIdentityLease = lease; break;
+                    case WorkerMode.Mhy: _mhyLibraryIdentityLease = lease; break;
                     case WorkerMode.ZzzSplit: _zzzLibraryIdentityLease = lease; break;
                     default: _libraryIdentityLease = lease; break;
                 }
@@ -272,6 +328,8 @@ public sealed class AnimeStudioAclDecoder : IAclDecoder, IDisposable
             _libraryIdentityLease = null;
             _srLibraryIdentityLease?.Dispose();
             _srLibraryIdentityLease = null;
+            _mhyLibraryIdentityLease?.Dispose();
+            _mhyLibraryIdentityLease = null;
             _zzzLibraryIdentityLease?.Dispose();
             _zzzLibraryIdentityLease = null;
             _workerIdentityLease?.Dispose();

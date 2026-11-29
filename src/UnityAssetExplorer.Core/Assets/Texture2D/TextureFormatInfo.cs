@@ -23,10 +23,12 @@ public static class TextureFormatInfo
                 TextureFormat.RGBA64_SIGNED => pixels * 8,
             TextureFormat.RGBAFloat => pixels * 16,
             TextureFormat.DXT1 or TextureFormat.BC4 or TextureFormat.ATC_RGB4 or
-                TextureFormat.ETC_RGB4 or TextureFormat.ETC2_RGB or TextureFormat.ETC2_RGBA1 or
+                TextureFormat.ETC_RGB4 or TextureFormat.ETC_RGB4_3DS or
+                TextureFormat.ETC2_RGB or TextureFormat.ETC2_RGBA1 or
                 TextureFormat.EAC_R or TextureFormat.EAC_R_SIGNED => blocks * 8,
             TextureFormat.DXT5 or TextureFormat.BC5 or TextureFormat.BC7 or TextureFormat.BC6H or
-                TextureFormat.ATC_RGBA8 or TextureFormat.ETC2_RGBA8 or TextureFormat.EAC_RG or
+                TextureFormat.ATC_RGBA8 or TextureFormat.ETC2_RGBA8 or
+                TextureFormat.ETC_RGBA8_3DS or TextureFormat.EAC_RG or
                 TextureFormat.EAC_RG_SIGNED => blocks * 16,
             TextureFormat.PVRTC_RGB2 or TextureFormat.PVRTC_RGBA2 =>
                 ((Math.Max(width, 16L) * Math.Max(height, 8L) * 2) + 7) / 8,

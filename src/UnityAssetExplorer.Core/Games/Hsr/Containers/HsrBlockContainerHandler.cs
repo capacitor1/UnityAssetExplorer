@@ -9,11 +9,15 @@ using UnityAssetExplorer.Core.IO.Cache;
 namespace UnityAssetExplorer.Core.Games.Hsr.Containers;
 
 /// <summary>Explicit HSR ENCR blocks. Registered only by the selected HSR plugin.</summary>
-public sealed class HsrBlockContainerHandler(IBundleBlockDecoder? oodle = null) : IContainerHandler
+public sealed class HsrBlockContainerHandler(IBundleBlockDecoder? oodle = null) : IContainerHandler, IConcatenatedContainerHandler
 {
     public string Name => "hoyo.hsr.block";
 
     public bool CanOpen(IRandomAccessSource source) => HsrBundleLayoutReader.HasEncrSignature(source);
+
+    /// <summary>Reads only one ENCR size field so a concatenated .block can be split and expanded in parallel.</summary>
+    public bool TryGetUnitLength(IRandomAccessSource source, out long length)
+        => HsrBundleLayoutReader.TryGetUnitLength(source, out length);
 
     public IAssetContainer Open(IRandomAccessSource source, ContainerReadContext context,
         CancellationToken cancellationToken = default)

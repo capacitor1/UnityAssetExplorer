@@ -23,12 +23,12 @@ public sealed class AudioClipPreview : IAssetPreviewProvider
         var view = AudioClipView.Read(entry);
         var info = view.Info;
 
-        // IsFsb performs I/O; a truncated or replaced .resS must degrade to metadata, never escape
-        // as an unhandled exception outside the WAV try block.
-        bool isFsb;
+        // Payload detection performs I/O; a truncated or replaced .resS must degrade to metadata,
+        // never escape as an unhandled exception outside the WAV try block.
+        AudioClipPayload payload;
         try
         {
-            isFsb = view.IsFsb;
+            payload = view.Payload;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or
             NotSupportedException or EndOfStreamException)
@@ -36,12 +36,20 @@ public sealed class AudioClipPreview : IAssetPreviewProvider
             return Text(context, info, "Payload check failed: " + ex.Message);
         }
 
-        if (!isFsb)
+        // AAC in an ISOBMFF file is a regular MP4 stream; the WebView2 media viewer can play it
+        // directly instead of decoding to WAV.
+        if (payload.Kind == AudioClipPayloadKind.IsoBmff)
+        {
+            return Video(context, view, info, payload);
+        }
+
+        if (!payload.IsFsb)
         {
             return context.Text(writer =>
             {
                 WriteMetadata(writer, info);
-                writer.WriteLine("The payload is not an FSB4/FSB5 container; raw payload export is available.");
+                writer.WriteLine(
+                    $"The payload is not an FSB4/FSB5 container (detected {payload.Description}); raw payload export is available.");
             }, "Audio metadata");
         }
 
@@ -125,6 +133,36 @@ public sealed class AudioClipPreview : IAssetPreviewProvider
         source.CopyTo(writer, cancellationToken);
     }
 
+    /// <summary>
+    /// AAC in an ISOBMFF file is a regular MP4 stream. Extract the payload to a session temp file
+    /// and reuse the WebView2 media viewer instead of decoding it to WAV.
+    /// </summary>
+    private static AssetPreview Video(AssetPreviewContext context, AudioClipView view,
+        AudioClipInfo info, AudioClipPayload payload)
+    {
+        if (info.Size > TempCache.MaxSingleCacheFileBytes)
+        {
+            throw new SystemCapacityException(
+                $"Audio preview payload is {info.Size} bytes; one cache file is limited to " +
+                $"{TempCache.MaxSingleCacheFileBytes} bytes (16 TB).");
+        }
+
+        var file = context.Cache.CreateFile("audio-preview", payload.Extension);
+        try
+        {
+            context.ReportProgress(new PreviewProgress("Extracting audio", 0.2));
+            var bytes = view.Export(file.Path, context.CancellationToken);
+            context.ReportProgress(new PreviewProgress("Audio ready", 1));
+            return AssetPreview.VideoPreview(
+                new VideoPreviewData(info.Name, payload.Extension, file),
+                $"{info.Name} · {info.CompressionName} · {payload.Description} · {FormatBytes(bytes)}");
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
     private static void TryDelete(string path)
     {
         try { File.Delete(path); }
@@ -142,7 +180,7 @@ public sealed class AudioClipPreview : IAssetPreviewProvider
 
     /// <summary>
     /// Overlay text for the waveform view. The clip metadata plus the encode/decode facts: codec,
-    /// original FSB bytes, decoded WAV bytes and sample frames. Numbers are invariant so the host can
+    /// encoded FSB bytes, decoded WAV bytes and sample frames. Numbers are invariant so the host can
     /// print the string unchanged.
     /// </summary>
     private static string Metadata(AudioClipInfo info, AudioDecodedInfo? decoded)

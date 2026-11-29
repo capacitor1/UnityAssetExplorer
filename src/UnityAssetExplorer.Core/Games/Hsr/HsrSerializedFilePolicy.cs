@@ -5,7 +5,7 @@ using UnityAssetExplorer.Core.IO;
 namespace UnityAssetExplorer.Core.Games.Hsr;
 
 /// <summary>HSR-private serialized type names, declared by the selected plugin rather than Core.</summary>
-internal sealed class HsrSerializedFilePolicy : ISerializedFilePolicy
+internal sealed class HsrSerializedFilePolicy(string name = "hoyo.hsr.serialized") : ISerializedFilePolicy
 {
     private static readonly FrozenDictionary<int, string> TypeNames = new Dictionary<int, string>
     {
@@ -13,7 +13,7 @@ internal sealed class HsrSerializedFilePolicy : ISerializedFilePolicy
         [1561945125] = "RPGDensityMapGrassBlockData",
     }.ToFrozenDictionary();
 
-    public string Name => "hoyo.hsr.serialized";
+    public string Name => name;
 
     public SerializedFileReadOptions GetOptions(IRandomAccessSource source, string? unityVersionHint)
         => SerializedFileReadOptions.Default with { TypeNames = TypeNames };

@@ -9,7 +9,15 @@ namespace UnityAssetExplorer.Core.Assets.AssetBundle;
 /// <summary>Physical AssetBundle fields selected by an explicit plugin hint.</summary>
 public static class AssetBundleLayoutHints
 {
+    /// <summary>Whether the file has <c>m_PathFlags</c> when no TypeTree is available.</summary>
     public const string HasPathFlags = "assetBundle.hasPathFlags";
+
+    /// <summary>
+    /// Forces the early <c>m_PathFlags</c> probe off when the TypeTree lists the field somewhere
+    /// else. Arknights serializes <c>m_PathFlags</c> after <c>m_ExplicitDataLayout</c>, not directly
+    /// after <c>m_Name</c>, so the preload table must be read without the four-byte skip.
+    /// </summary>
+    public const string NoPathFlagsAfterName = "assetBundle.noPathFlagsAfterName";
 }
 
 /// <summary>One entry of an AssetBundle's <c>m_Container</c>.</summary>
@@ -58,8 +66,11 @@ public sealed class AssetBundleView
 
         var name = cursor.ReadAlignedString();
 
-        if (entry.HasTypeTree ? entry.HasTypeField("m_PathFlags") :
-            entry.Hints.GetBool(AssetBundleLayoutHints.HasPathFlags))
+        var hasPathFlags = !entry.Hints.GetBool(AssetBundleLayoutHints.NoPathFlagsAfterName) &&
+            (entry.HasTypeTree
+                ? entry.HasTypeField("m_PathFlags")
+                : entry.Hints.GetBool(AssetBundleLayoutHints.HasPathFlags));
+        if (hasPathFlags)
         {
             cursor.Skip(4); // m_PathFlags
         }

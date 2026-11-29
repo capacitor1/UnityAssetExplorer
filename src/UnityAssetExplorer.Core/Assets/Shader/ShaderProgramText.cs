@@ -91,6 +91,44 @@ internal static class ShaderProgramText
         finally { if (pooled) ArrayPool<byte>.Shared.Return(buffer); }
     }
 
+    /// <summary>
+    /// Comment-only opaque dump for a program type that has no serialized platform mapping.
+    /// It intentionally does not fabricate a <c>SubProgram</c> platform name.
+    /// </summary>
+    internal static string OpaqueComment(ShaderGpuProgram program, string reason,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var length = checked((int)program.Code.Length);
+        var pooled = length <= 1 << 20;
+        var buffer = pooled ? ArrayPool<byte>.Shared.Rent(length) : GC.AllocateUninitializedArray<byte>(length);
+        try
+        {
+            var code = buffer.AsSpan(0, length);
+            program.Code.ReadExactly(0, code);
+            var output = new StringBuilder();
+            if (program.Keywords.Length != 0)
+            {
+                output.Append("// keywords:");
+                foreach (var keyword in program.Keywords) output.Append(' ').Append(keyword);
+                output.Append('\n');
+            }
+
+            if (program.LocalKeywords.Length != 0)
+            {
+                output.Append("// local keywords:");
+                foreach (var keyword in program.LocalKeywords) output.Append(' ').Append(keyword);
+                output.Append('\n');
+            }
+
+            return output.Append(OpaqueText(code, program.Type, reason, cancellationToken)).ToString();
+        }
+        finally
+        {
+            if (pooled) ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
     private static string DecodeText(ReadOnlySpan<byte> bytes, string format)
     {
         try { return StrictUtf8.GetString(bytes); }

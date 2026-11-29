@@ -19,13 +19,12 @@ namespace UnityAssetExplorer.Core.Games.AzurePromilia.Containers;
 public sealed class AzurePromiliaBundleHandler : IContainerHandler
 {
     private const string Signature = "UnityFS";
-    private const string StandardUnityCnSignature = "#$unity3dchina!@";
-    private const string ManjuuUnityCnSignature = "#$manjuuunity*!@";
 
     /// <summary>Fixed UnityCN key used by both CBT2 and release builds.</summary>
     private static readonly byte[] GameKey = Convert.FromHexString("7a346c32336268352333356826333231");
 
-    private static readonly string[] Signatures = [StandardUnityCnSignature, ManjuuUnityCnSignature];
+    private static readonly string[] Signatures =
+        [UnityCnCipher.StandardSignature, UnityCnCipher.ManjuuSignature];
 
     public string Name => "enc.azurepromilia.unityfs";
 

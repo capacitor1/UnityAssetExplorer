@@ -11,8 +11,8 @@ public sealed class UnityFsContainerHandler : IContainerHandler
     public IAssetContainer Open(IRandomAccessSource source, ContainerReadContext context,
         CancellationToken cancellationToken = default)
     {
-        var bundle = UnityFsBundle.Open(source, context.Cache, context.Diagnostics, cancellationToken);
-        context.Trace(new(Name, source.Name, source.Length, bundle.Source.Length,
+        var bundle = UnityFsBundle.Open(source, context.Cache, context.Diagnostics,
+            unityCn: null, cancellationToken: cancellationToken);        context.Trace(new(Name, source.Name, source.Length, bundle.Source.Length,
             Detail: $"blocks={bundle.Blocks.Count}, nodes={bundle.Nodes.Count}"));
         return bundle;
     }

@@ -3,4 +3,5 @@
   <Project Path="src/UnityAssetExplorer.Native/UnityAssetExplorer.Native.csproj" />
   <Project Path="src/UnityAssetExplorer.AclWorker/UnityAssetExplorer.AclWorker.csproj" />
   <Project Path="src/UnityAssetExplorer.App/UnityAssetExplorer.App.csproj" />
+  <Project Path="src/UnityAssetExplorer.Map/UnityAssetExplorer.Map.csproj" />
 </Solution>

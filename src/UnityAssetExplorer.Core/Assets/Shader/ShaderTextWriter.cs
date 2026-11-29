@@ -135,6 +135,19 @@ internal sealed partial class ShaderTextWriter(
             }
             if (platform < 0)
             {
+                if (group.Key.ProgramType == ShaderGpuProgramType.RayTracing &&
+                    blobs.TryReadUnmappedRayTracing(group.Key.BlobIndex, group.First(), out var rayTracing))
+                {
+                    diagnostics?.Add(new(DiagnosticSeverity.Warning,
+                        $"Shader '{shader.Name}' RayTracing: no serialized platform mapping; " +
+                        "the program is preserved as opaque Base64 without a fabricated platform name.",
+                        shader.DiagnosticFile, shader.DiagnosticOffset, objectPathId));
+                    output.Write("// UAE: RayTracing program preserved without a serialized platform mapping.\n");
+                    output.Write(ShaderProgramText.OpaqueComment(rayTracing!,
+                        "RayTracing program has no serialized platform mapping", cancellationToken));
+                    continue;
+                }
+
                 diagnostics?.Add(new(DiagnosticSeverity.Warning,
                     $"Shader '{shader.Name}' {group.Key.ProgramType}: no serialized platform carries this program; ShaderLab metadata is exported without it.",
                     shader.DiagnosticFile, shader.DiagnosticOffset, objectPathId));

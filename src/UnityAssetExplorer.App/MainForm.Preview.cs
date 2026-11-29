@@ -268,9 +268,6 @@ public sealed partial class MainForm
     {
         using var dialog = new FolderBrowserDialog
         {
-            Description = "This MonoScript/MonoBehaviour needs its Managed assembly folder. " +
-                          "Select it (Cancel uses the no-assembly fallback).",
-            UseDescriptionForTitle = true,
             ShowNewFolderButton = false,
         };
         if (!string.IsNullOrEmpty(_settings.LastOpenDirectory)) dialog.SelectedPath = _settings.LastOpenDirectory;

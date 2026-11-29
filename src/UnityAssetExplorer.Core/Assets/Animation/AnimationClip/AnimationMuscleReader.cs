@@ -9,9 +9,11 @@ namespace UnityAssetExplorer.Core.Assets.Animation.AnimationClip;
 internal static class AnimationMuscleReader
 {
     public static AnimationMuscleData Read(SourceCursor cursor, IRandomAccessSource source, UnityVersion version,
+        bool hasQuantizedClip = false, bool hasPredictClip = false,
         bool hasInlineAcl = false, bool hasAlternateDenseBuffer = false,
         bool hasDenseEncodedClip = false, bool shortIndexArray = false,
         bool hasSplitAcl = false, bool hasReducedDeltaValue = false,
+        bool hasMhyInlineAcl = false,
         CancellationToken cancellationToken = default)
     {
         var xformSize = version.AtLeast(5, 4) ? 40 : 48;
@@ -99,6 +101,8 @@ internal static class AnimationMuscleReader
             { Storage = AclAnimationStorage.UniformlySampledClip };
         }
         var constant = version.AtLeast(4, 3) ? SliceArray(cursor, source, 4) : source.Slice(cursor.Position, 0);
+        var quantized = hasQuantizedClip ? ReadQuantizedClip(cursor, source) : null;
+        if (hasPredictClip) SkipPredictClip(cursor, source);
         if (hasAlternateDenseBuffer) cursor.Skip(4); // m_CompressedCurveCount
         AclAnimationData? acl = denseEncoded;
         if (hasSplitAcl)
@@ -141,7 +145,7 @@ internal static class AnimationMuscleReader
                 ScalarTracks = scalar,
             };
         }
-        else if (hasInlineAcl)
+        else if (hasInlineAcl || hasMhyInlineAcl)
         {
             var tracks = SliceArray(cursor, source, 1);
             cursor.Align(4);
@@ -152,7 +156,11 @@ internal static class AnimationMuscleReader
             // the complete bytes and explicit storage identity instead of guessing its header.
             cancellationToken.ThrowIfCancellationRequested();
             acl = new(tracks, count, source.Slice(cursor.Position, 0), 0, [], null)
-            { Storage = AclAnimationStorage.InlineClip };
+            {
+                Storage = hasMhyInlineAcl
+                    ? AclAnimationStorage.UniformlySampledMhy
+                    : AclAnimationStorage.InlineClip,
+            };
         }
         if (!version.AtLeast(2018, 3)) SkipArray(cursor, version.AtLeast(5, 5) ? 12 : 16);
         var start = cursor.ReadSingle();
@@ -189,7 +197,7 @@ internal static class AnimationMuscleReader
             KeepOriginalPositionXZ = keepXZ, HeightFromFeet = height,
         }, cursor.Order, discreteCount)
         {
-            Acl = acl, AlternateDenseType = alternateDenseType,
+            Acl = acl, QuantizedClip = quantized, AlternateDenseType = alternateDenseType,
             AlternateDenseEncodedBytes = alternateDenseBytes, AlternateDenseDecoded = alternateDenseDecoded,
             AlternateDenseData = alternateDenseData,
         };
@@ -248,6 +256,39 @@ internal static class AnimationMuscleReader
             }
         }
         return new MemorySource(output, output.Length, "alternate-dense-samples");
+    }
+
+    /// <summary>
+    /// Reads a serialized <c>QuantizedClip</c>: eleven UInt32 timing/offset fields, an aligned byte
+    /// array with the per-curve quantized payload. The payload's packing is retained verbatim; it is
+    /// not decoded as ordinary samples.
+    /// </summary>
+    private static QuantizedClipData ReadQuantizedClip(SourceCursor cursor, IRandomAccessSource source)
+    {
+        var frameCount = cursor.ReadUInt32();
+        var curveCount = cursor.ReadUInt32();
+        var sampleRate = cursor.ReadSingle();
+        var beginTime = cursor.ReadSingle();
+        var numStatic = cursor.ReadUInt32();
+        var numDynamic = cursor.ReadUInt32();
+        cursor.Skip(4 * 5); // type/indices/static offsets, frame size, dynamic offset
+        cursor.Align(4);
+        var data = SliceArray(cursor, source, 1); // m_Data
+        cursor.Align(4);
+        return new(frameCount, curveCount, sampleRate, beginTime, numStatic, numDynamic, data);
+    }
+
+    /// <summary>
+    /// Consumes a serialized <c>PredictClip</c>: thirteen UInt32 timing/offset fields, an aligned
+    /// value offset, then an aligned byte array. Consumed as opaque data for the same reason.
+    /// </summary>
+    private static void SkipPredictClip(SourceCursor cursor, IRandomAccessSource source)
+    {
+        cursor.Skip(4 * 13); // counts/rate/begin plus seven runtime offsets
+        cursor.Skip(4); // m_ValueOffset
+        cursor.Align(4);
+        SliceArray(cursor, source, 1); // m_Data
+        cursor.Align(4);
     }
 
     private static uint ReadUInt32(IRandomAccessSource source, long offset, ByteOrder order)

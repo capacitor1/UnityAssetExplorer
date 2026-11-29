@@ -289,7 +289,8 @@ public sealed partial class Texture2DView
         var mip0Size = GetMip0Size();
         if (mip0Size < 0)
         {
-            throw new NotSupportedException($"Texture format {Info.Format} has no managed decoder.");
+            throw new NotSupportedException(
+                $"Texture format {Info.Format} has no managed decoder; use Raw export to preserve the serialized texture data.");
         }
 
         if (_dataLength < mip0Size)

@@ -40,6 +40,7 @@
     <EmbeddedResource Include="Games\Genshin\Data\GenshinLiveLegacyTables.json" />
     <EmbeddedResource Include="Games\Arknights\Data\EndfieldVfsTables.json" />
     <EmbeddedResource Include="Games\Hsr\Data\HsrMr0kTables.json" />
+    <EmbeddedResource Include="Games\Bh3\Data\Bh3Mr0kTables.json" />
     <EmbeddedResource Include="Games\Zzz\Data\ZzzMhyTables.json" />
   </ItemGroup>
 

@@ -34,8 +34,12 @@ public sealed class AnimationClipPreview(IAclDecoder? aclDecoder = null) : IAsse
             return context.Text(writer =>
             {
                 writer.WriteLine("AnimationClip: " + clip.Name);
-                writer.WriteLine(acl.Storage == AclAnimationStorage.InlineClip
-                    ? "Encoding: ACL inline clip — not decoded" : "Encoding: ACL tracks/database — not decoded");
+                writer.WriteLine(acl.Storage switch
+                {
+                    AclAnimationStorage.InlineClip => "Encoding: ACL inline clip — not decoded",
+                    AclAnimationStorage.UniformlySampledMhy => "Encoding: ACL MHY uniformly-sampled clip — not decoded",
+                    _ => "Encoding: ACL tracks/database — not decoded",
+                });
                 writer.WriteLine("Ordinary ANIM export requires an ACL decoder; Raw/Dump remain independent.");
                 writer.WriteLine("Serialized bytes consumed: " + clip.SerializedBytesConsumed.ToString(CultureInfo.InvariantCulture));
                 writer.WriteLine("Channels: " + acl.CurveCount.ToString(CultureInfo.InvariantCulture));
@@ -51,6 +55,25 @@ public sealed class AnimationClipPreview(IAclDecoder? aclDecoder = null) : IAsse
                     writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
                         $"Database bulk: {stream.Path} ({stream.Offset}+{stream.Size} bytes)"));
             }, "AnimationClip — ACL encoded, not decoded");
+        }
+        if (clip.QuantizedClip is { HasSamples: true } quantized)
+        {
+            context.Diagnostics.Add(new(DiagnosticSeverity.Warning, "AnimationClip quantized samples are encoded and not decoded. Preview shows the retained quantized envelope; complete sources are retained.",
+                entry.File.DisplayPath, entry.Info.DataOffset, entry.PathId));
+            return context.Text(writer =>
+            {
+                writer.WriteLine("AnimationClip: " + clip.Name);
+                writer.WriteLine("Encoding: quantized clip — not decoded");
+                writer.WriteLine("Ordinary ANIM export requires a quantized-clip decoder; Raw/Dump remain independent.");
+                writer.WriteLine("Serialized bytes consumed: " + clip.SerializedBytesConsumed.ToString(CultureInfo.InvariantCulture));
+                writer.WriteLine("Frames: " + quantized.FrameCount.ToString(CultureInfo.InvariantCulture));
+                writer.WriteLine("Curves: " + quantized.CurveCount.ToString(CultureInfo.InvariantCulture));
+                writer.WriteLine("Sample rate: " + quantized.SampleRate.ToString("R", CultureInfo.InvariantCulture) + " Hz");
+                writer.WriteLine("Begin time: " + quantized.BeginTime.ToString("R", CultureInfo.InvariantCulture));
+                writer.WriteLine("Static curves: " + quantized.NumStatic.ToString(CultureInfo.InvariantCulture));
+                writer.WriteLine("Dynamic curves: " + quantized.NumDynamic.ToString(CultureInfo.InvariantCulture));
+                writer.WriteLine("Quantized bytes: " + quantized.Data.Length.ToString(CultureInfo.InvariantCulture));
+            }, "AnimationClip — quantized, not decoded");
         }
         var decoded = AnimationCurveDecoder.Decode(clip, aclDecoder,
             warning: message => context.Diagnostics.Warning(message, entry.File.DisplayPath, entry.Info.DataOffset),

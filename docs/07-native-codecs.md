@@ -9,15 +9,15 @@
 |---|---|---|
 | D3DCompiler `d3dcompiler_47.dll` | Windows SDK Redist，x64 | 官方 DXBC 反汇编 |
 | Ooz / `AnimeStudio.Ooz.dll` | GPL-3.0-or-later | Oodle 块解码；自包含 + 对应源码 |
-| `AnimeStudio.ACL.DB.dll` / `AnimeStudio.ACL.SR.dll` / `AnimeStudio.ACL.ZZZV2.dll` | MIT | ACL 动画；独立 Console 单请求宿主 |
+| `AnimeStudio.ACL.DB.dll` / `AnimeStudio.ACL.SR.dll` / `AnimeStudio.ACL.MHY.dll` / `AnimeStudio.ACL.ZZZV2.dll` | MIT | ACL 动画；独立 Console 单请求宿主 |
 | `AnimeStudio.FBXNative.dll` + FBX SDK 2020.3.7 | Autodesk 条款 | 可选 FBX Binary |
 | 托管 BCn/PNG/LZ4/LZMA/Zstd/FSB/WAV | 纯托管 | 默认路径 |
 
 所有二进制随发布包提供，附 `licenses/` 下的许可/来源/版本/哈希；不在线下载。完整来源见
 `native/README.md` 与 `licenses/THIRD-PARTY-NOTICES.md`。
 Ooz 只保留 `LICENSE.txt` + 单一 `OozCorrespondingSource.zip`；ACL 保留三份 MIT +
-`DatabaseSource.zip` 与 `ZzzV2Source.zip`；MinGW-w64 WinPthreads runtime 的
-COPYING/exception 在 `licenses/acl/winpthreads/`。
+`DatabaseSource.zip` 与 `ZzzV2Source.zip`；MHY 使用许可内同一 ACL 声明，MinGW-w64
+WinPthreads runtime 的 COPYING/exception 在 `licenses/acl/winpthreads/`。
 
 ## 2. Shader / D3DCompiler
 
@@ -68,6 +68,11 @@ COPYING/exception 在 `licenses/acl/winpthreads/`。
 - 支持 transform v8 QVV、scalar/database v100、external bulk；其它版本/inline database 明确失败。
 - HSR 使用 `AnimeStudio.ACL.SR.dll` 1.0.0.1（MIT），导出 `DecompressClip`/`Dispose`，
   输入要求 16-byte 对齐；worker 以 `UAEACL03` 选择该 DLL，同样每请求一个进程。
+- Honkai Impact 3rd 使用 `AnimeStudio.ACL.MHY.dll` 1.0.0.1（MIT），导出相同的
+  `DecompressClip`/`Dispose`；worker 以 `UAEACL05` 选择该 DLL，每请求一个进程。
+  SHA-256 `8CEAA1B21E9D0312AD029D60B77686F676830EC41B2A1ADF94BE48BC334476AF`。
+  该 DLL 在进程内连续解码多个 clip 会出现状态性空结果，单请求进程既符合现有隔离模型，
+  也避免 AS `ACLLibs.ACL` 类型初始化/进程内状态问题。
 - ZZZ split ACL：`AnimeStudio.ACL.ZZZV2.dll` 提供 `DecompressTracksZZZ`（transform 与
   scalar 分开输入），由 MinGW-w64 从 reference 源码重新构建，SHA-256
   `6D6EDD8CBC9BFBD34357554AAA909BE298E8946E9ED2875983DC9969B5EB4523`；
@@ -97,11 +102,18 @@ COPYING/exception 在 `licenses/acl/winpthreads/`。
 - 贴图：BC1–BC7/BC6H、RGBA/RGB/R8/R16/RG/RGB565/4444/Half/Float/RGB9e5；
   PNG 编码/解码托管；DXT1/5 Crunched 由托管 `KevInc.CrnLib` 解码；ETC1/ETC2/EAC、
   ASTC（含 HDR）、PVRTC、ATC、YUY2 由托管 `AssetRipper.TextureDecoder` 解码；
-  ETC_RGB4Crunched 也走 CrnLib + ETC1。ETC2_RGBA8Crunched、3DS 布局待实现/待样本。
+  ETC_RGB4Crunched 也走 CrnLib + ETC1；`ETC_RGB4_3DS`/`ETC_RGBA8_3DS` 按 AnimeStudio 的
+  普通 ETC1/ETC2A8 块路径解码（理论假设，真实 3DS 样本待复测）。`ETC2_RGBA8Crunched` 未实现：
+  `KevInc.CrnLib` 只暴露 DXT/ETC1 的 CrnFormat，AssetRipper.TextureDecoder 无 Crunch；
+  没有可靠托管解码器时不引入 native 依赖。平台 swizzle 同样未实现（无 Unity 官方布局文档，
+  AnimeStudio 仅做 XBOX360 字节交换，Switch/PS4 等多来源不一致）。
   BCn 默认仍走 `BCnEncoder.Net`；Options 可切换 BC1/3/4/5/7 到 AssetRipper 后端对照。
   `Preserve HDR` 默认开启：独立 Texture2D 的 RGBAHalf/ASTC HDR 写 Radiance `.hdr`，
   关闭时写 8-bit PNG；Model/Spine/Live2D 纹理仍为 PNG。Raw 导出不受影响。
-- 音频：Fmod5Sharp 解析 FSB，NAudio/NAudio.Vorbis 转 WAV；Core 不开音频设备。
+- 音频：Fmod5Sharp 解析 FSB，NAudio/NAudio.Vorbis 转 WAV；额外支持 PCM24/PCMFLOAT
+  WAV 重建和 FSB MPEG 帧转 MP3 后解码；VAG/HEVAG/XMA/AAC/AT9/XWMA/CELT/OPUS 无可靠
+  托管解码，WAV 转换会明确提示改用原始负载导出。AAC 在 ISOBMFF 中时按原始 `.mp4` 直出，
+  并由 WebView2 直接播放，不转码。Core 不开音频设备。
 - 模型：glTF/GLB 托管写入；Mesh OBJ 托管。
 
 ## 7. 规则

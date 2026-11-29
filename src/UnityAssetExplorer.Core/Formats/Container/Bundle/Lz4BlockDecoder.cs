@@ -26,13 +26,11 @@ public static class Lz4BlockDecoder
     /// </summary>
     public static int Decompress(ReadOnlySpan<byte> source, Span<byte> destination, ReadOnlySpan<byte> dictionary)
     {
-        // K4os' dictionary overload takes a writable span even though it only reads history. Its
-        // dictionary path also rejects a block when the history is empty, so a block without a
+        // K4os' dictionary path rejects a block when the history is empty, so a block without a
         // dictionary must use the plain overload; the two produce identical output otherwise.
         if (dictionary.IsEmpty)
             return Decompress(source, destination);
-        var history = dictionary.ToArray();
-        var written = LZ4Codec.Decode(source, history, destination);
+        var written = LZ4Codec.Decode(source, destination, dictionary);
         if (written < 0)
         {
             throw new InvalidDataException("LZ4 block could not be decoded.");

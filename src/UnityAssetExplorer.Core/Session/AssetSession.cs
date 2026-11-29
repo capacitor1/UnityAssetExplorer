@@ -21,29 +21,40 @@ public sealed partial class AssetSession : IDisposable, IAsyncDisposable
     private readonly TaskCompletionSource _disposeCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly AssetTypePluginRegistry _typePlugins;
     private readonly UnityAssetExplorer.Core.Formats.TypeTree.TypeTreeCache _typeTreeCache = new();
+    private readonly string? _unityVersionOverride;
     private volatile bool _disposed;
     private bool _operationRunning;
     private bool _disposeCancellationSent;
     private bool _cleanupStarted;
 
-    private AssetSession(CacheOptions? cacheOptions, GamePlugin? plugin, TextureDecodingOptions? textureDecoding)
+    private AssetSession(CacheOptions? cacheOptions, GamePlugin? plugin, TextureDecodingOptions? textureDecoding,
+        string? unityVersionOverride)
     {
         Cache = new TempCache(cacheOptions);
         Plugin = plugin ?? UnityStandardPlugin.Instance;
         TextureDecoding = textureDecoding ?? new TextureDecodingOptions();
+        _unityVersionOverride = string.IsNullOrWhiteSpace(unityVersionOverride)
+            ? null
+            : unityVersionOverride.Trim();
         _typePlugins = new AssetTypePluginRegistry(Plugin.TypePlugins);
     }
 
     public TempCache Cache { get; }
     public GamePlugin Plugin { get; }
     public TextureDecodingOptions TextureDecoding { get; }
+
+    /// <summary>
+    /// Host-selected Unity version applied to every SerializedFile in this session, or null to use
+    /// each file's own version. A plugin's <see cref="GamePlugin.FixedUnityVersion"/> always wins.
+    /// </summary>
+    public string? UnityVersionOverride => _unityVersionOverride;
     public DiagnosticBag Diagnostics => _diagnostics;
     public IReadOnlyList<AssetFile> Files => Volatile.Read(ref _files).View;
     public IReadOnlyList<TraceEvent> Trace => _diagnostics.Trace;
 
     public static AssetSession Create(CacheOptions? cacheOptions = null, GamePlugin? plugin = null,
-        TextureDecodingOptions? textureDecoding = null)
-        => new(cacheOptions, plugin, textureDecoding);
+        TextureDecodingOptions? textureDecoding = null, string? unityVersionOverride = null)
+        => new(cacheOptions, plugin, textureDecoding, unityVersionOverride);
 
     /// <summary>Transfers ownership of a host-created provider to this session. Disposal occurs after indexed data.</summary>
     public void AddOwnedResource(IDisposable resource)

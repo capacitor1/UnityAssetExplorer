@@ -14,6 +14,9 @@ namespace UnityAssetExplorer.App.Dialogs;
 /// </summary>
 internal sealed class ExportOptionsDialog : Form
 {
+    private static readonly ExportLayout[] LayoutValues =
+        [ExportLayout.ByTypeName, ExportLayout.ByContainerPath, ExportLayout.BySourceFileName, ExportLayout.Flat];
+
     private readonly ComboBox _layout = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     private readonly CheckBox _restore = new() { Text = "Restore TextAsset suffix", AutoSize = true };
     private readonly CheckBox _autoMemory = new() { Text = "Auto reclaim", AutoSize = true };
@@ -42,6 +45,7 @@ internal sealed class ExportOptionsDialog : Form
     public ExportOptionsDialog(AppSettings settings)
     {
         _settings = settings;
+        Icon = AppIcon.Value;
         Text = "Loading and Export options";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
@@ -50,7 +54,7 @@ internal sealed class ExportOptionsDialog : Form
         ClientSize = new Size(780, 610);
         var panel = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10), ColumnCount = 1, RowCount = 2 };
         panel.RowStyles.Add(new(SizeType.Percent, 100)); panel.RowStyles.Add(new(SizeType.AutoSize));
-        _layout.Items.AddRange(["By type name", "By container path"]);
+        _layout.Items.AddRange(["By type name", "By container path", "By source file name", "Flat (no grouping)"]);
         _modelTextures.Items.AddRange(["External files (default)", "Embedded in GLB"]);
         _animatorFormat.Items.AddRange(["glTF/GLB (default)", "FBX binary"]);
         _bcDecoder.Items.AddRange(["Built-in (default)", "AssetRipper"]);
@@ -59,7 +63,9 @@ internal sealed class ExportOptionsDialog : Form
         AddRow(general, "Grouping", _layout,
             "Export folder grouping.\n\n" +
             "- 'By type name' groups assets by their Unity type\n" +
-            "- 'By container path' preserves the bundle/container layout");
+            "- 'By container path' preserves the bundle/container layout\n" +
+            "- 'By source file name' groups each asset under the root input file name\n" +
+            "- 'Flat (no grouping)' writes files directly under the export root");
         AddRow(general, "Parallelism", _parallel,
             "Load and export worker count.\n\n" +
             "Positive integer sets the worker count\n" +
@@ -103,8 +109,9 @@ internal sealed class ExportOptionsDialog : Form
         var audio = Group("AudioClip");
         AddCheckPair(audio, _audioWav, null,
             "AudioClip export format.\n\n" +
-            "Off: keep the original FSB payload (default)\n" +
-            "On: convert to WAV with managed NAudio codecs\n" +
+            "Off: keep the original encoded payload; the file extension follows the real container " +
+            "(FSB4/FSB5, ISOBMFF/MP4, WAV, Ogg, MP3)\n" +
+            "On: convert FSB4/FSB5 to WAV with managed NAudio codecs\n" +
             "No audio device is opened",
             null);
 
@@ -279,8 +286,6 @@ internal sealed class ExportOptionsDialog : Form
         {
             using var dialog = new FolderBrowserDialog
             {
-                Description = title,
-                UseDescriptionForTitle = true,
                 SelectedPath = text.Text,
                 ShowNewFolderButton = true,
             };
@@ -293,7 +298,8 @@ internal sealed class ExportOptionsDialog : Form
 
     private void LoadValues(AppSettings settings)
     {
-        _layout.SelectedIndex = settings.Layout == ExportLayout.ByContainerPath ? 1 : 0;
+        _layout.SelectedIndex = Array.IndexOf(LayoutValues, settings.Layout);
+        if (_layout.SelectedIndex < 0) _layout.SelectedIndex = 0;
         _restore.Checked = settings.RestoreTextAssetExtension;
         _autoMemory.Checked = settings.AutoMemoryReclaim;
         _aggressiveMemory.Checked = settings.AggressiveMemoryReclaim;
@@ -337,7 +343,8 @@ internal sealed class ExportOptionsDialog : Form
                 WriteLaneCount = writeLanes,
             };
             if (cache.DiskBlockRolloverSize == 0) throw new ArgumentException("VFS rollover point must be positive. It is not a maximum entry size.");
-            _settings.Layout = _layout.SelectedIndex == 1 ? ExportLayout.ByContainerPath : ExportLayout.ByTypeName;
+            if (_layout.SelectedIndex < 0) throw new ArgumentException("Select an export grouping mode.");
+            _settings.Layout = LayoutValues[_layout.SelectedIndex];
             _settings.RestoreTextAssetExtension = _restore.Checked; _settings.MaxDegreeOfParallelism = parallelism;
             _settings.AutoMemoryReclaim = _autoMemory.Checked;
             _settings.AggressiveMemoryReclaim = _aggressiveMemory.Checked;
@@ -348,7 +355,7 @@ internal sealed class ExportOptionsDialog : Form
             _settings.AnimatorExportFormat = _animatorFormat.SelectedIndex == 1
                 ? AnimatorExportFormat.FbxBinary : AnimatorExportFormat.Gltf;
             _settings.AudioClipExportFormat = _audioWav.Checked
-                ? AudioClipExportFormat.Wav : AudioClipExportFormat.OriginalFsb;
+                ? AudioClipExportFormat.Wav : AudioClipExportFormat.OriginalPayload;
             _settings.BcDecoder = _bcDecoder.SelectedIndex == 1
                 ? BcDecoderBackend.AssetRipper : BcDecoderBackend.BuiltIn;
             _settings.PreserveHdrTextures = _hdr.Checked;

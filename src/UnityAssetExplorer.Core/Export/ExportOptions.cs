@@ -34,10 +34,11 @@ public sealed record ExportOptions
     public AnimatorExportFormat AnimatorExportFormat { get; init; } = AnimatorExportFormat.Gltf;
 
     /// <summary>
-    /// AudioClip payload policy. Default preserves raw FSB; WAV conversion is opt-in, managed and
-    /// never initializes an audio device. FSB4/FSB5 are parsed by Fmod5Sharp.
+    /// AudioClip payload policy. Default keeps the encoded payload and names it after the real
+    /// container; WAV conversion is opt-in, managed and never initializes an audio device.
+    /// FSB4/FSB5 are parsed by Fmod5Sharp.
     /// </summary>
-    public AudioClipExportFormat AudioClipExportFormat { get; init; } = AudioClipExportFormat.OriginalFsb;
+    public AudioClipExportFormat AudioClipExportFormat { get; init; } = AudioClipExportFormat.OriginalPayload;
 
     /// <summary>Host-owned optional FBX backend, required only when <see cref="AnimatorExportFormat"/> is FBX.</summary>
     public IFbxExporter? FbxExporter { get; init; }

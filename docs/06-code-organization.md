@@ -9,9 +9,9 @@
 src/UnityAssetExplorer.Core/
   IO/            Source/Slice/Cache(VFS/ReadWindows)/Buffers/TempCache.CreateFile
   Diagnostics/   Diagnostic/Trace/容量错误（无错误码）
-  Formats/       Detection/Container(UnityFS)/SerializedFile/TypeTree（Standard 默认实现）
+  Formats/       Detection/Container(UnityFS/GZIP/UnityWebData)/SerializedFile/TypeTree（Standard 默认实现）
   Plugins/       IAssetTypePlugin/注册表/分发/AssetExtensionBag（插件主板）
-  Games/         GamePlugin 组合记录；Standard/Genshin/HSR/Endfield/ZZZ 逻辑插件模块
+  Games/         GamePlugin 组合记录；Standard/UnityFsFakeHeader/UnityCn/Genshin/HSR/BH3/Endfield/Arknights/ZZZ/AP/GLC 逻辑插件模块
   Assets/
     Common/      真正跨 2+ 类型的原语
       Managed/   只读 Managed 程序集目录/元数据/ILSpy 反编译（MonoBehaviour+MonoScript 共享）
@@ -25,6 +25,7 @@ src/UnityAssetExplorer.Core/
   Preview/       UI 无关预览编排
   Session/       AssetSession/Catalog/File/Progress
 src/UnityAssetExplorer.App/        WinForms 壳 + WPF 3D/NAudio/WebView2 预览；AssetSearch 查询
+src/UnityAssetExplorer.Map/        独立 Map WinForms；SQLite `.uaemap`、搜索、依赖图、选择性导出
 src/UnityAssetExplorer.Native/     D3DCompiler/Ooz/ACL/FBX
 src/UnityAssetExplorer.AclWorker/  Console 入口 + BuildHost.targets；不引用 App/WinForms/WPF
 licenses/                          项目/第三方许可与单一 ZIP 源码保留
@@ -48,6 +49,8 @@ worker 路径、入口、协议或进程管理代码。`publish.ps1` 是发布�
 - Mesh 组合在 GameObject；OBJ 在 `Assets/Mesh/MeshView.Obj.cs`；动画组合在 `Animator`，
   Clip 解码/ANIM 在 `AnimationClip`；Avatar 骨架/pose 在 `Avatar`。
 - `AssetExportContext` 只组合公开资源模型；资源字段读取不进入 Export/App。
+- Map 是独立程序，不引用 App；Map 的 SQLite/Schema/UI 只在 `UnityAssetExplorer.Map`，
+  Core 只暴露 `AssetLocator`、`AssetSourceRange`、`AssetSession.LoadRanges` 等通用能力。
 
 ### 许可与发布目录
 
@@ -72,7 +75,9 @@ worker 路径、入口、协议或进程管理代码。`publish.ps1` 是发布�
 - 跨资源引用用 `context.Resolve(pptr, ownerFile)`，不扫目录。
 - Animator 外置贴图由 `AnimatorModelWriter`/`AnimatorExporter` 发布；其它类型默认内嵌。
 - Animator FBX 由 `AnimatorFbxBuilder` 产出 host-neutral 模型，Native 只做 C ABI 调用。
-- AudioClip：Core 产出 WAV；GUI 用 NAudio 播放，Core 不开设备。
+- AudioClip：默认保留编码负载，后缀按真实容器（FSB/MP4/WAV/Ogg/MP3/`bin`）；Core 产出
+  WAV（FSB 路径）；ISOBMFF 音频只抽成真实临时文件交给 WebView2；GUI 用 NAudio 播放 FSB
+  解码结果，Core 不开设备。
 - 预览媒体临时文件：Video/FBX 走 `TempCache.CreateFile`；AudioClip 的 WAV/peaks 走 pinned VFS，
   只在 `WriteWav` 头部回填时使用 session media 临时文件。
 

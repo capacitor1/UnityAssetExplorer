@@ -11,7 +11,8 @@ artifacts/
 dist/
 samples/
 reference/
-storage/
+storage/*
+!storage/cnkeys.json
 Maps/
 *.tmp
 *.temp

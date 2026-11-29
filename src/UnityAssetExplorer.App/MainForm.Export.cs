@@ -63,8 +63,6 @@ public sealed partial class MainForm
 
         using var dialog = new FolderBrowserDialog
         {
-            Description = "Select the Live2D output folder",
-            UseDescriptionForTitle = true,
             ShowNewFolderButton = true,
         };
         if (!string.IsNullOrEmpty(_settings.LastExportDirectory)) dialog.SelectedPath = _settings.LastExportDirectory;
@@ -133,8 +131,6 @@ public sealed partial class MainForm
 
         using var dialog = new FolderBrowserDialog
         {
-            Description = "Select the Spine output folder",
-            UseDescriptionForTitle = true,
             ShowNewFolderButton = true,
         };
         if (!string.IsNullOrEmpty(_settings.LastExportDirectory)) dialog.SelectedPath = _settings.LastExportDirectory;
@@ -239,8 +235,6 @@ public sealed partial class MainForm
 
         using var dialog = new FolderBrowserDialog
         {
-            Description = "Select the output folder",
-            UseDescriptionForTitle = true,
             ShowNewFolderButton = true,
         };
         if (!string.IsNullOrEmpty(_settings.LastExportDirectory))

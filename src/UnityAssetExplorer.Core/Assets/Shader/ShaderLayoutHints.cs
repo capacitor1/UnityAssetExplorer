@@ -59,5 +59,11 @@ public static class ShaderLayoutHints
 
     /// <summary>An Int32 follows the aligned <c>m_ShaderIsBaked</c> field.</summary>
     public const string HasTrailingShaderInt = "shader.hasTrailingShaderInt";
+
+    /// <summary>A -1 sentinel in the compressed blob is followed by the real blob-data-block array.</summary>
+    public const string HasBlobDataBlocksAfterSentinel = "shader.blobDataBlocksAfterSentinel";
+
+    /// <summary>The program blob is stored raw; same-length segments are not LZ4 frames.</summary>
+    public const string HasUncompressedBlob = "shader.uncompressedBlob";
 }
 

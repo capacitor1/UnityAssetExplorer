@@ -35,6 +35,8 @@ internal static class AnimationClipOpaqueYamlWriter
                 Region(writer, "object.opaqueTrailer", trailer, bytes, chars, cancellationToken);
             if (clip.InlineEncodedTail is { } inlineTail && inlineTail.Data.Length > 0)
                 Region(writer, "inlineEncodedClip.data", inlineTail.Data, bytes, chars, cancellationToken);
+            if (clip.Muscle?.QuantizedClip is { } quantized && quantized.Data.Length > 0)
+                Region(writer, "quantizedClip.data", quantized.Data, bytes, chars, cancellationToken);
             if (clip.HasEncodedAnimation && clip.Muscle?.Acl is { } acl)
             {
                 Region(writer, "acl.tracks", acl.Tracks, bytes, chars, cancellationToken);

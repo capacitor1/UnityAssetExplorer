@@ -18,13 +18,14 @@ public sealed class GamePlugin
         IEnumerable<ICatalogEnricher>? catalogEnrichers = null,
         IEnumerable<IAssetPreviewProvider>? previews = null,
         IEnumerable<IInlineAssetTextProvider>? inlineTextProviders = null,
-        IEnumerable<IAssetTypePlugin>? typePlugins = null)
+        IEnumerable<IAssetTypePlugin>? typePlugins = null, string? fixedUnityVersion = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         ArgumentNullException.ThrowIfNull(containers);
         Id = id;
         DisplayName = displayName;
+        FixedUnityVersion = string.IsNullOrWhiteSpace(fixedUnityVersion) ? null : fixedUnityVersion;
         Containers = Array.AsReadOnly(containers.ToArray());
         SerializedFilePolicy = serializedFilePolicy ?? new StandardSerializedFilePolicy();
         Hints = hints ?? AssetHints.Empty;
@@ -58,6 +59,13 @@ public sealed class GamePlugin
 
     public string Id { get; }
     public string DisplayName { get; }
+
+    /// <summary>
+    /// Exact Unity version this plugin requires, or <see langword="null"/> when the archive's own
+    /// version string (or a host-selected override) applies. The host must lock its version editor.
+    /// </summary>
+    public string? FixedUnityVersion { get; }
+
     public IReadOnlyList<IContainerHandler> Containers { get; }
     public ISerializedFilePolicy SerializedFilePolicy { get; }
     public AssetHints Hints { get; }

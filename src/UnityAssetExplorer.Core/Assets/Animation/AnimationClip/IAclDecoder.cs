@@ -16,6 +16,13 @@ public interface IAclDecoder
     /// from the database/compressed_tracks decoders above.
     /// </summary>
     IAclDecodedSamples DecodeUniformlySampled(IRandomAccessSource clip, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Decodes the original MHY uniformly-sampled clip ABI (Honkai Impact 3rd). It has the same
+    /// encoded envelope as <see cref="DecodeUniformlySampled"/> but a different native library.
+    /// </summary>
+    IAclDecodedSamples DecodeUniformlySampledMhy(IRandomAccessSource clip,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Complete decoded channels in serialized binding order, sampled frame by frame without a batch-wide matrix.</summary>

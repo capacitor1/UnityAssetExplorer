@@ -19,7 +19,8 @@ public static class AzurePromiliaPlugin
         => new(PluginId, PluginDisplayName,
             [new AzurePromiliaBundleHandler()],
             serializedFilePolicy: SerializedFilePolicy,
-            hints: Hints);
+            hints: Hints,
+            fixedUnityVersion: StrippedUnityVersion);
 
     internal static ISerializedFilePolicy SerializedFilePolicy { get; } = new AzurePromiliaSerializedFilePolicy();
 

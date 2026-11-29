@@ -7,6 +7,8 @@ public enum AclAnimationStorage
     InlineClip,
     TracksAndDatabase,
     UniformlySampledClip,
+    /// <summary>The original MHY uniformly-sampled clip ABI; channels precede streamed/dense data.</summary>
+    UniformlySampledMhy,
     /// <summary>A transform compressed_tracks blob plus an independently compressed scalar float1f blob.</summary>
     SplitTransformScalarTracks,
 }

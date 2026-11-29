@@ -8,11 +8,13 @@ public enum AnimatorExportFormat
 }
 
 /// <summary>
-/// AudioClip payload policy. The default preserves the original FSB bytes; WAV conversion is
-/// opt-in and never initializes an audio device.
+/// AudioClip payload policy. The default keeps the encoded bytes and names them after the real
+/// container (FSB4/FSB5, ISOBMFF/MP4, WAV, Ogg, MP3); WAV conversion is opt-in and never
+/// initializes an audio device.
 /// </summary>
 public enum AudioClipExportFormat
 {
-    OriginalFsb = 0,
+    /// <summary>Keep the encoded payload; the export extension follows the real container.</summary>
+    OriginalPayload = 0,
     Wav = 1,
 }

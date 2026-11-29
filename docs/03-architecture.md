@@ -8,6 +8,7 @@
 
 ```text
 App (WinForms) ──► Core 公共 API + Native 编解码适配
+Map (WinForms) ──► Core 公共 API + SQLite (.uaemap) + Native 编解码适配
 Core
   Session/       AssetSession、AssetCatalog、AssetFile、进度/生命周期
   Plugins/       IAssetTypePlugin、注册表、extension bag、通用分发
@@ -34,7 +35,8 @@ MonoBehaviour 布局构建仍在自己的切片。
 |---|---|---|
 | `AssetSession` | 插件、root source、catalog、cache、诊断、取消 | 调用方 Dispose/DisposeAsync |
 | `IRandomAccessSource` | 64-bit 随机读，无 Position；可 Slice | root/session 拥有 |
-| `IAssetContainer` | 展开 UnityFS/Blb/旧 GI blk+Mhy/Endfield VFS/串接容器，产出 node source | session 拥有 |
+| `IAssetContainer` | 展开 UnityFS/GZIP/UnityWebData/Blb/旧 GI blk+Mhy/Endfield VFS/串接容器，产出 node source | session 拥有 |
+| `IBundlePrivateBlockCodec` | 插件声明并解码 UnityFS 私有 block flag（如 Arknights 4/5），标准 block 仍走公共路径 | 随 bundle open |
 | `SerializedFileIndex` | 头/类型/对象/externals；懒对象 | 打开后只读 |
 | `AssetCatalog` | `(file,pathId)` 身份、容器路径、类型桶 | 构建后冻结 |
 | `TempCache` | VFS extent/lease、write lanes/read windows（无 RAM/disk 路由） | session/批次拥有 |
@@ -43,6 +45,8 @@ MonoBehaviour 布局构建仍在自己的切片。
 | `AssetTypePluginRegistry` | 每个对象选择一个插件；Standard 为默认回退 | 随 session |
 | `AssetExtensionBag` | 插件私有字符串字段，Core 消费者不读取 | 随资产对象 |
 | `AssetHints` | 命名布局开关；资源模块不认识游戏 | 按文件/类型缓存 |
+| `AssetLocator` | 源文件 + 内部容器范围 + node 路径/范围 | 随 AssetFile |
+| `AssetSourceRange` | Map 选择性加载的源文件内部单元范围 | 调用方提供 |
 | `Diagnostic` | timestamp/severity/message/file/offset/object/exception | 会话/对象级 |
 
 ## 3. 打开与 catalog 流程
@@ -60,8 +64,19 @@ AssetSession.LoadFiles(paths, maxDegreeOfParallelism, progress, token)
 ```
 
 - 容器仍按 `GamePlugin.Containers` 显式顺序尝试；插件可返回标准 `IAssetContainer` 或串接节点。
+  `unity.standard` 内置 GZIP（解压到 TempCache 后重新探测）与 UnityWebData1.0（头表 + 懒切片）
+  两个通用容器；GZIP 只暴露一个 `gzip` 节点，由同一展开流程继续识别内层格式。
 - `AssetSession` 为每个对象选择最高优先级的 `IAssetTypePlugin`；没有插件声明时使用 Standard。
+- SerializedFile 版本优先级：`GamePlugin.FixedUnityVersion` > 会话自定义 override > 文件/policy。
+  override 在读取类型表前写入 `SerializedFileReadOptions`，所以同一会话所有文件使用同一版本。
 - 插件拿到 `AssetEntry.Open()` 的原始对象字节，返回标准强类型资产；私有字段放 `Extensions`。
+- `.resS`/`.resource` 节点是流式资源，不是 SerializedFile；展开时按节点路径在 `FileProbe`
+  之前排除，避免任意 payload 字节偶然满足 SerializedFile 形状而误报版本/字节序错误。
+  外部资源解析使用 `ContainerChain`：当前容器 → 外层容器 → 文件系统，使嵌套容器（如
+  UnityWebData 内的 UnityFS）能引用父容器的同级 `.resource` 节点。
+  `FileProbe` 只做廉价签名/形状分类（见 `Formats/Detection/FileProbe`），不是完整校验器；
+  SerializedFile 分支故意保留宽松形状，让真正解析器报告 metadata/版本错误。节点身份
+  必须优先来自容器节点（路径/flag），不能只靠内容探测。
 
 - 展开单个 root 时容器串接/嵌套顺序遍历，不嵌套并行；每个文件错误隔离。
 - 例外：handler 实现 `IConcatenatedContainerHandler` 时，`AssetSession` 先用 1 MiB 顺序窗口
@@ -77,35 +92,43 @@ AssetSession.LoadFiles(paths, maxDegreeOfParallelism, progress, token)
 - 并行不改变输出顺序、路径、诊断集合；同名/重复身份语义与串行一致。
 - 无 owner 的 `Find(pathId)` 全局 first-match 索引是线程安全 Lazy；常规 owner 查询不建全表。
 
-## 4. Source / 容器 / 缓存
+## 4. Map 快照
 
-### Source
+`UnityAssetExplorer.Map` 是独立 WinForms 程序，App 只通过菜单启动 `--open` / `--build`。
+Map 引用 Core、Native（Ooz/ACL/D3D/FBX）和 SQLite；SQLite 只属于 Map，不进 Core。
 
-- `FileSource` 用 `SafeFileHandle+RandomAccess`，支持并发读。
-- `SourceSlice` 零拷贝 view；串接容器只维护累计 offset，不递归拼接名称/读链。
-- 变换型 source 必须线程安全；异步读用 `Memory<byte>`，不跨 await 持有 Span。
+```text
+MapBuilder（Map 程序，内部使用 Core 会话）
+  → sources（相对路径/size/mtime/完整文件 SHA-256）
+  → units（source offset/length，内部 ENCR/VFS/单文件单元）
+  → files（unit + node 路径/范围 + Unity 版本/平台）
+  → objects（pathId/class/name/container/object offset/size/SHA-256）
+  → externals + refs（PPtr 关系、external ordinal、target pathId）
+  → containers / types / errors / warnings / map_info
+```
 
-### VFS（D-059/D-062）
+- 建图按批打开 `AssetSession`，逐批写入临时 `.uaemap`，完成后原子替换；中断/源失败保留
+  `complete=0` 和错误行，不伪装完整。候选源只按 `FileProbe` 头/插件容器 `CanOpen` 识别，
+  串接单元由 `IConcatenatedContainerHandler.TryGetUnitLength` 判定，不按文件名后缀猜类型。
+- 导出通过 `AssetSession.LoadRanges` 只打开对象 locator 指向的源文件内部单元，再用现有
+  `AssetExportSession`/exporter 导出；依赖闭包由 `refs` 计算。
+- 离线打开不访问游戏文件；`Locate Sources` 只重定向根路径，`Validate Sources` 校验
+  size。哈希始终为 SHA-256 BLOB，不走 16 MiB 跳过策略。
+- Unity (CN) 建图在 Build 对话框选择 key；打开/导出 CN Map 在 Options 选择 key；key 从不
+  写入 Map 文件。
+- 对象级引用只由具名 Core reader 提供；未知类型不产生猜测边，失败记录 warning，不把整张
+  Map 标为 incomplete。
 
-- `TempCache.CreateKey` 是 logical key，不是物理路径；`CreateWriteStream` 返回连续 extent writer，
-  `OpenSource` 返回 owning lease。
-- 内存表保存 entry offset/length/lease；物理大块 `block-*.cache`。解压数据始终在磁盘
-  extent，没有 RAM/disk 路由阈值。
-- 磁盘 rollover 1 GiB；单文件/连续 extent ≤16 TB；总 cache 用 checked 64-bit 累计
-  （`long.MaxValue` 隐式上限）。这些是执行/硬边界，不是 entry 大小上限。
-- 固定 `CacheWriteLane` 池，worker 用 `EnterWriteLane(index)` / `EnterWriteLane(lane)` 绑定；
-  每 lane 独立 append/rollover；单 entry 连续，未知长度 writer 独占所在块，交错另开块，
-  不全局等待/拆 entry。
-- 每块单一 writer 主句柄；`ReadStreamCount` 默认 8 lazy 只读句柄；commit 后发布不可变读状态。
-- 可选 `EnterReadWindow(64KiB)`：每 worker range 独占，按 committed entry identity 缓存；
-  RAM 直接复制、大请求绕过；精确 requested IO 与 tail IO 分开。不是资源配额。
-- 最后 entry/lease 消失删整块；Remove 只注销 key，已有 lease 继续读；Dispose 失效所有 lease。
+## 4.1 Source / 容器 / 缓存
 
-### 块解压
-
-- 一次只保留最大压缩块 + 最大解压块缓冲；LZ4 需要整块输出，LZMA/Zstd 流式。
-- 输出长度必须与块声明一致；压缩流自身范围/溢出校验；系统分配/磁盘错误直接报。
-- Oodle/ACL 等 Native 只在 `UnityAssetExplorer.Native`；Core 通过接口/注册表。
+- `FileSource` 用 `SafeFileHandle+RandomAccess`，支持并发读；`SourceSlice` 零拷贝 view，
+  串接容器只维护累计 offset；变换型 source 必须线程安全。
+- 解压、预览文本、模型/Shader/ACL 中间数据全部写 `TempCache` VFS extent；logical
+  key/extent/lease、固定 write lanes、可选 64 KiB 读窗口、1 GiB rollover 与 16 TB 单
+  extent 都是 I/O 策略，不是资源配额。详细规则与内存目标见 `05`。
+- 块解压一次只保留最大压缩块 + 最大解压块；输出长度必须与块声明一致；插件可通过
+  `IBundlePrivateBlockCodec` 接管私有 block flag；Oodle/ACL 等 Native 只在
+  `UnityAssetExplorer.Native`。
 
 ## 5. SerializedFile / TypeTree / 资源
 
@@ -144,6 +167,9 @@ AssetExportSession.Run(entries)
   文件/父目录相交时在创建目录前等待，不让晚请求提前占用早请求的文件名。
 - 规划仅读取命名元数据，声明所有可能回落格式；例如 Texture2D 声明 PNG/HDR 两种名称，
   不为规划重复解析/解码纹理。未知扩展没有路径规划能力时保留保守有序提交。
+- 分组：`ByTypeName`（类型目录）、`ByContainerPath`（容器目录，无法读时回落类型）、
+  `BySourceFileName`（根输入文件名，含扩展名）与 `Flat`（无子目录）。多个根文件可产生
+  同名源文件目录；平铺/同名文件由同一 SHA-256 + ` (n)` 机制处理。
 - writer 只在当次保存 SHA-256/文件指纹与后缀游标，匹配路径变化时失效；最终 move 不覆盖，
   独立 writer 竞态仍比较内容或继续编号。没有跨批次缓存/配额。
 - 空资源抛 `EmptyAssetException` → Skipped；真正损坏/不支持 → Failed + 完整异常/消息。
@@ -177,12 +203,12 @@ AssetExportSession.Run(entries)
 - 音频：Fmod5Sharp 解析 FSB；WAV/peaks 写入 pinned VFS extent（仅 `WriteWav` 头部回填时使用 session media 临时文件），GUI 显示波形并用 NAudio 播放。
   Fmod5Sharp 重建的 WAVE 可能带 0 长度的 `RIFF`/`data` 字段，Core 在交给 NAudio 前按实际 chunk
   布局补正（见 `13` §7），否则 NAudio 会因看不到 `fmt ` 而报错。
-- 音频预览布局：波形面板占满上部，不再有独立的元数据标题行；元数据按图片预览思路叠加绘制在
-  波形左上角，因背景为白色/蓝色故用黑色文字 + 半透明白阴影（复用 `PreviewInfoOverlay` 的可配色
-  重载）。元数据由 `AudioClipPreview` 生成：名称、编码、采样率、声道、位深、可选子音轨、
-  `FSB 原始字节 → WAV 解码字节`、采样点数与时长；缓存命中时由
-  `AudioClipDecoder.ReadDecodedInfo` 读 WAV 头补齐 WAV 字节/采样数，保证两条路径一致。
+- 音频预览布局：波形面板占满上部，元数据叠加绘制在波形左上角（名称、编码、采样率、
+  声道、位深、子音轨、`FSB 原始字节 → WAV 解码字节`、采样点数与时长）；缓存命中时用
+  `AudioClipDecoder.ReadDecodedInfo` 从 WAV 头补齐解码事实（D-109）。
 - 视频：原始 MP4 写入同一 session 的独立文件，WebView2/Chromium 播放。
+- 音频 ISOBMFF（WebGL AAC）：同样抽取为 session 临时物理文件，复用视频的 WebView2 播放路径；
+  其它编码继续走 FSB 解码/波形预览。
 - 模型：Core 准备静态世界坐标/蒙皮/材质像素，WPF Viewport3D 只构建冻结几何；长准备可取消。
 - 同一会话共享 preview TempCache/AssetExportContext；切换选择取消旧任务，UI 线程不解析。
 
@@ -220,5 +246,5 @@ AssetExportSession.Run(entries)
 
 ## 10. 当前未实现
 
-Maps、人形重定向、其它 ACL 版本/inline database、ETC2_RGBA8Crunched/ETC 3DS、
-平台 swizzle。真实 optimized 蒙皮模型需要样本复测。
+人形重定向、其它 ACL 版本/inline database、ETC2_RGBA8Crunched、平台 swizzle、旧
+UnityWeb/UnityRaw bundle、LZHAM、Map 第三期 DIFF/增量。真实 optimized 蒙皮模型需要样本复测。

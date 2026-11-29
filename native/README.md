@@ -128,6 +128,12 @@ TODO，不能声称具备 Oodle CRC 校验。
   `DecompressClip`/`Dispose`，输入要求 16 字节对齐，输出 times/values 由 DLL 分配。
   同一 AclWorker 按请求 magic `UAEACL03` 选择该 DLL；与 DB/raw-tracks 模式一样每请求一个
   进程。许可沿用 AnimeStudio ACL 的 MIT 文件。
+- Honkai Impact 3rd 追加 `win-x64/AnimeStudio.ACL.MHY.dll`，120,320 bytes，AMD64 PE32+，
+  File/ProductVersion **1.0.0.1**，SHA-256
+  `8CEAA1B21E9D0312AD029D60B77686F676830EC41B2A1ADF94BE48BC334476AF`；导出
+  `DecompressClip`/`Dispose`，输出 times/values 由 DLL 分配。AclWorker 按 `UAEACL05`
+  选择该 DLL，每请求一个进程；同一进程连续解码多个 clip 会出现状态性空结果，因此不复用。
+  许可沿用 AnimeStudio ACL 的 MIT 文件。
 - ZZZ 追加 `win-x64/AnimeStudio.ACL.ZZZV2.dll`，560,290 bytes，AMD64 PE32+，SHA-256
   `6D6EDD8CBC9BFBD34357554AAA909BE298E8946E9ED2875983DC9969B5EB4523`；导出
   `DecompressTracksZZZ`/`GetLastDecompressError`/`Dispose`。它由 reference 中的

@@ -139,7 +139,7 @@ public sealed partial class AssetSession
         }
     }
 
-    private void ExpandInput(InputLoad root, IRandomAccessSource source, int chainDegree,
+    private void ExpandInput(InputLoad root, FileSource source, int chainDegree,
         CancellationToken cancellationToken)
     {
         if (chainDegree > 1 && TryGetChainUnits(source, cancellationToken, out var units))
@@ -147,7 +147,9 @@ public sealed partial class AssetSession
             ExpandConcatenated(root, source, units, chainDegree, cancellationToken);
             return;
         }
-        ExpandStack(root, new OpenWork(source, root.RootPath, null, null, null), cancellationToken);
+        ExpandStack(root, new OpenWork(source, root.RootPath, null, null, null,
+            SourceOffset: 0, SourceLength: source.Length, NodeOffset: 0, NodeSize: source.Length),
+            cancellationToken);
     }
 
     /// <summary>
@@ -156,7 +158,7 @@ public sealed partial class AssetSession
     /// with a read-ahead window; files/diagnostics are merged in unit order, so the result is the
     /// same as the sequential walk. A single-unit source returns false and keeps the old path.
     /// </summary>
-    private bool TryGetChainUnits(IRandomAccessSource source, CancellationToken cancellationToken,
+    private bool TryGetChainUnits(FileSource source, CancellationToken cancellationToken,
         out List<(long Offset, long Length)> units)
     {
         units = [];
@@ -192,7 +194,7 @@ public sealed partial class AssetSession
         return units.Count > 1;
     }
 
-    private void ExpandConcatenated(InputLoad root, IRandomAccessSource source,
+    private void ExpandConcatenated(InputLoad root, FileSource source,
         List<(long Offset, long Length)> units, int degree, CancellationToken cancellationToken)
     {
         // Contiguous batches preserve unit order when merged; more batches than workers keep
@@ -218,7 +220,9 @@ public sealed partial class AssetSession
                     cancellationToken.ThrowIfCancellationRequested();
                     var unit = units[i];
                     using var slice = source.Slice(unit.Offset, unit.Length);
-                    ExpandStack(load, new OpenWork(slice, load.RootPath, null, null, null), cancellationToken);
+                    ExpandStack(load, new OpenWork(slice, load.RootPath, null, null, null,
+                        SourceOffset: unit.Offset, SourceLength: unit.Length, NodeOffset: 0, NodeSize: unit.Length),
+                        cancellationToken);
                 }
             });
         }
@@ -248,7 +252,11 @@ public sealed partial class AssetSession
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var kind = FileProbe.Detect(work.Source);
+                // Streaming resources (.resS/.resource) are opaque payloads, never SerializedFiles.
+                // Probing arbitrary payload bytes can accidentally satisfy the SerializedFile shape,
+                // so exclude them before detection instead of misreporting a version/endianness error.
+                var streamingResource = IsStreamingResource(work.ContainerPath ?? work.Source.Name);
+                var kind = streamingResource ? FileKind.Unknown : FileProbe.Detect(work.Source);
                 if (kind == FileKind.SerializedFile)
                 {
                     OpenSerializedFile(root, work, cancellationToken);
@@ -275,6 +283,8 @@ public sealed partial class AssetSession
                     // never make progress, and slice views are detected by byte range rather than
                     // object identity (a container node always creates a new slice object).
                     var ancestorInputs = new SourceChain(work.InputChain, work.Source);
+                    var topLevel = work.ContainerPath is null;
+                    var unitLength = topLevel ? container.InputLength : work.SourceLength;
                     if (container.InputLength < work.Source.Length)
                     {
                         var remainder = work.Source.Slice(container.InputLength, work.Source.Length - container.InputLength);
@@ -283,10 +293,17 @@ public sealed partial class AssetSession
                             Source = remainder,
                             SequenceOffset = checked(work.SequenceOffset + container.InputLength),
                             InputChain = ancestorInputs,
+                            SourceOffset = topLevel
+                                ? checked(work.SourceOffset + container.InputLength)
+                                : work.SourceOffset,
+                            SourceLength = topLevel ? remainder.Length : work.SourceLength,
+                            NodeOffset = topLevel ? 0 : work.NodeOffset,
+                            NodeSize = topLevel ? remainder.Length : work.NodeSize,
                         });
                     }
                     var versionHint = container is UnityFsBundle bundle ? bundle.Header.UnityRevision : work.UnityVersionHint;
                     var parentSuffix = LocationSuffix(work);
+                    var containers = new ContainerChain(work.ContainerChain, container);
                     for (var index = container.Nodes.Count - 1; index >= 0; index--)
                     {
                         var node = container.Nodes[index];
@@ -296,10 +313,12 @@ public sealed partial class AssetSession
                         // Append a link instead of concatenating one string per node; display paths
                         // are only materialized for files and diagnostics that actually need them.
                         pending.Push(new(child, work.RootPath, node.Path, container, versionHint,
-                            new LocationChain(parentSuffix, node.Path), InputChain: ancestorInputs));
+                            new LocationChain(parentSuffix, node.Path), InputChain: ancestorInputs,
+                            ContainerChain: containers, SourceOffset: work.SourceOffset, SourceLength: unitLength,
+                            NodeOffset: node.Offset, NodeSize: node.Size));
                     }
                 }
-                else if (!IsStreamingResource(work.ContainerPath ?? work.Source.Name))
+                else if (!streamingResource)
                 {
                     root.Diagnostics.Warning($"File kind '{kind}' has no matching container capability in the selected plugin.", DisplayPath(work));
                 }
@@ -318,14 +337,23 @@ public sealed partial class AssetSession
         {
             TypeTreeCache = _typeTreeCache,
         };
+        // A plugin's mandatory version wins; otherwise the host's session-only override replaces
+        // every file's own version string.
+        var versionOverride = Plugin.FixedUnityVersion ?? _unityVersionOverride;
+        if (versionOverride is not null)
+        {
+            options = options with { UnityVersionOverride = versionOverride };
+        }
         var index = SerializedFileIndex.Open(work.Source, root.Diagnostics, options, cancellationToken);
         root.Own(index);
         var displayPath = DisplayPath(work);
         root.AddTrace(new(Plugin.SerializedFilePolicy.Name, displayPath, work.Source.Length, work.Source.Length,
             Detail: $"version={index.UnityVersion}, types={index.Types.Count}, objects={index.Objects.Count}, classCodec={options.ClassIdDecoder?.Name ?? "none"}"));
-        root.Files.Add(new AssetFile(displayPath, work.ContainerPath, index, work.Container,
-            pathName => root.ResolveExternal(pathName, work.Container), Plugin.Hints, Plugin.Exporters,
-            Plugin.HintProvider, Plugin.Previews, _typePlugins, TextureDecoding));
+        var locator = new AssetLocator(work.RootPath, work.SourceOffset, work.SourceLength,
+            work.ContainerPath, work.NodeOffset, work.NodeSize);
+        root.Files.Add(new AssetFile(displayPath, work.RootPath, work.ContainerPath, index, work.Container,
+            pathName => root.ResolveExternal(pathName, work.ContainerChain), Plugin.Hints, Plugin.Exporters,
+            Plugin.HintProvider, Plugin.Previews, _typePlugins, TextureDecoding, locator));
     }
 
     private void CommitFiles(PendingFiles pending, DiagnosticBag? diagnostics, CancellationToken cancellationToken)
@@ -455,11 +483,16 @@ public sealed partial class AssetSession
             throw new ObjectDisposedException(nameof(AssetSession));
         }
 
-        public IRandomAccessSource? ResolveExternal(string pathName, IAssetContainer? container)
+        public IRandomAccessSource? ResolveExternal(string pathName, ContainerChain? containers)
         {
             var fileName = FileNameOf(pathName);
-            if (container is not null && FindNode(container, pathName, fileName) is { } nodeIndex)
-                return container.OpenNode(nodeIndex);
+            // Own container first, then the containers that enclose it; a nested container (for
+            // example a bundle inside UnityWebData) may reference a sibling node of its parent.
+            for (var current = containers; current is not null; current = current.Parent)
+            {
+                if (FindNode(current.Container, pathName, fileName) is { } nodeIndex)
+                    return current.Container.OpenNode(nodeIndex);
+            }
 
             var directory = Path.GetDirectoryName(RootPath);
             if (directory is not null)
@@ -596,9 +629,21 @@ public sealed partial class AssetSession
         }
     }
 
+    /// <summary>
+    /// Containers enclosing one work item, innermost first. Streamed resources (AudioClip/
+    /// Texture2D <c>.resource</c>) are resolved by name through this chain before the filesystem,
+    /// so a file inside a nested container can reach a sibling node of its parent container.
+    /// </summary>
+    private sealed class ContainerChain(ContainerChain? parent, IAssetContainer container)
+    {
+        public ContainerChain? Parent { get; } = parent;
+        public IAssetContainer Container { get; } = container;
+    }
+
     private readonly record struct OpenWork(IRandomAccessSource Source, string RootPath, string? ContainerPath,
         IAssetContainer? Container, string? UnityVersionHint, LocationChain? Suffix = null, long SequenceOffset = 0,
-        SourceChain? InputChain = null);
+        SourceChain? InputChain = null, ContainerChain? ContainerChain = null, long SourceOffset = 0,
+        long SourceLength = 0, long NodeOffset = 0, long NodeSize = 0);
 }
 
 

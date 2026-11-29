@@ -222,21 +222,24 @@ public sealed class AssetExportContext : IDisposable
 
     /// <summary>
     /// Relative directory selected by <see cref="ExportOptions.Layout"/> for an asset group:
-    /// the type folder or the declared container directory. Never empty.
+    /// the type folder, the declared container directory, the root input file name, or empty for
+    /// <see cref="ExportLayout.Flat"/>.
     /// </summary>
     public string SuggestDirectory(AssetEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (Options.Layout == ExportLayout.ByContainerPath)
+        switch (Options.Layout)
         {
-            var directory = ResolveContainerDirectory(entry);
-            if (directory.Length > 0)
-            {
-                return directory;
-            }
+            case ExportLayout.ByContainerPath:
+                var directory = ResolveContainerDirectory(entry);
+                return directory.Length > 0 ? directory : ExportPathPolicy.SanitizeSegment(entry.TypeName);
+            case ExportLayout.BySourceFileName:
+                return ExportPathPolicy.SanitizeSegment(entry.File.SourceFileName);
+            case ExportLayout.Flat:
+                return string.Empty;
+            default:
+                return ExportPathPolicy.SanitizeSegment(entry.TypeName);
         }
-
-        return ExportPathPolicy.SanitizeSegment(entry.TypeName);
     }
 
     /// <summary>

@@ -19,10 +19,22 @@ public static class AnimationCurveDecoder
     {
         ArgumentNullException.ThrowIfNull(clip);
         cancellationToken.ThrowIfCancellationRequested();
+        if (clip.Muscle is { QuantizedClip: { HasSamples: true } } quantizedMuscle &&
+            quantizedMuscle.StreamedCurveCount == 0 && quantizedMuscle.DenseCurveCount == 0 &&
+            quantizedMuscle.ConstantSamples.Length == 0)
+        {
+            // Quantized clips carry their samples in an undecoded per-curve packing. Ordinary
+            // blocks are empty, so no channel can be produced without guessing that packing.
+            throw QuantizedClipData.DecoderUnavailable();
+        }
+
         if (clip.HasEncodedAnimation && clip.Muscle is { } encodedMuscle &&
             encodedMuscle.AclCompressedBuffer is not { HasEncodedTracks: true })
             ValidateChannelShape(clip.Bindings, encodedMuscle, cancellationToken);
-        if (clip.HasEncodedAnimation && aclDecoder is null) throw AclAnimationData.DecoderUnavailable();
+        if (clip.HasEncodedAnimation && aclDecoder is null)
+            throw clip.Muscle?.QuantizedClip is not null
+                ? QuantizedClipData.DecoderUnavailable()
+                : AclAnimationData.DecoderUnavailable();
         var curves = new List<AnimationCurveData>(clip.Curves);
         var pointers = new List<AnimationPPtrCurve>(clip.PPtrCurves);
         foreach (var packed in clip.CompressedRotations) curves.Add(packed.Decode(cancellationToken));
@@ -43,21 +55,27 @@ public static class AnimationCurveDecoder
         var channelCount = ValidateChannelShape(clip.Bindings, muscle, cancellationToken);
         var channels = new List<AnimationCurveKey>?[ArrayCapacity.Length(channelCount)];
         var encodedCount = muscle.Acl?.CurveCount ?? 0;
-        var uniformlySampled = muscle.Acl is { Storage: AclAnimationStorage.UniformlySampledClip };
-        var streamedStart = uniformlySampled ? 0 : checked((int)encodedCount);
-        var denseStart = uniformlySampled
+        var uniformlySampledSr = muscle.Acl is { Storage: AclAnimationStorage.UniformlySampledClip };
+        var uniformlySampledMhy = muscle.Acl is { Storage: AclAnimationStorage.UniformlySampledMhy };
+        var uniformlySampled = uniformlySampledSr || uniformlySampledMhy;
+        // HSR's uniformly-sampled clip places ACL after streamed/dense. The legacy MHY clip
+        // (Honkai Impact 3rd) places ACL first, so its offsets are the ordinary non-uniform ones.
+        var streamedStart = uniformlySampledSr ? 0 : checked((int)encodedCount);
+        var denseStart = uniformlySampledSr
             ? checked((int)muscle.StreamedCurveCount)
             : checked((int)encodedCount + (int)muscle.StreamedCurveCount);
-        var aclStart = uniformlySampled ? checked(denseStart + (int)muscle.DenseCurveCount) : 0;
-        var constantStart = uniformlySampled
+        var aclStart = uniformlySampledSr ? checked(denseStart + (int)muscle.DenseCurveCount) : 0;
+        var constantStart = uniformlySampledSr
             ? checked((int)aclStart + (int)encodedCount)
             : checked((int)encodedCount + (int)muscle.StreamedCurveCount + (int)muscle.DenseCurveCount);
         if (clip.HasEncodedAnimation)
         {
             if (muscle.Acl is null || aclDecoder is null) throw AclAnimationData.DecoderUnavailable();
-            using var decoded = uniformlySampled
-                ? aclDecoder.DecodeUniformlySampled(muscle.Acl.Tracks, cancellationToken)
-                : aclDecoder.Decode(muscle.Acl, clip.StreamData, cancellationToken);
+            using var decoded = uniformlySampledMhy
+                ? aclDecoder.DecodeUniformlySampledMhy(muscle.Acl.Tracks, cancellationToken)
+                : uniformlySampledSr
+                    ? aclDecoder.DecodeUniformlySampled(muscle.Acl.Tracks, cancellationToken)
+                    : aclDecoder.Decode(muscle.Acl, clip.StreamData, cancellationToken);
             if (decoded.ChannelCount != encodedCount || decoded.SampleCount == 0 ||
                 !float.IsFinite(decoded.SampleRate) || decoded.SampleRate <= 0)
                 throw new InvalidDataException("ACL decoder output does not match the clip's encoded channels/sample metadata.");

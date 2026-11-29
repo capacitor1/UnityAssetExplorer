@@ -33,6 +33,12 @@ public static class MeshLayoutHints
     public const string OpaqueTrailerSize = "mesh.opaqueTrailerSize";
     /// <summary>Preserve every unparsed trailing byte as an opaque trailer; requires an explicit plugin layout.</summary>
     public const string PreserveOpaqueTail = "mesh.preserveOpaqueTail";
+    /// <summary>Three BH3 high-precision position/tangent/UV booleans follow <c>m_IsReadable</c>.</summary>
+    public const string HasBh3HighPrecisionFields = "mesh.hasBh3HighPrecisionFields";
+    /// <summary>An m_VertexColorSkinning boolean follows keepVertices/keepIndices (BH3 type hash).</summary>
+    public const string HasBh3VertexColorSkinning = "mesh.hasBh3VertexColorSkinning";
+    /// <summary>A BH3 mesh-optimized boolean follows the two metrics floats.</summary>
+    public const string HasBh3MeshOptimizedFlag = "mesh.hasBh3MeshOptimizedFlag";
 }
 
 /// <summary>Submesh descriptor; FirstByte is a byte offset, not an index number.</summary>
@@ -162,7 +168,18 @@ public sealed partial class MeshView
         if (version.AtLeast(4))
         {
             if (!version.AtLeast(5)) cursor.Skip(1); // streamCompression
-            cursor.Skip(3); // isReadable / keepVertices / keepIndices
+            if (hints?.GetBool(MeshLayoutHints.HasBh3HighPrecisionFields) == true)
+            {
+                cursor.Skip(1); // m_IsReadable
+                cursor.Skip(3); // high-precision position / tangent / UV
+                cursor.Skip(2); // keepVertices / keepIndices
+                if (hints.GetBool(MeshLayoutHints.HasBh3VertexColorSkinning))
+                    cursor.Skip(1); // m_VertexColorSkinning
+            }
+            else
+            {
+                cursor.Skip(3); // isReadable / keepVertices / keepIndices
+            }
             if (hints?.GetBool(MeshLayoutHints.HasCollisionMeshFields) == true)
             {
                 cursor.Skip(3); // m_CollisionMeshOnly / m_CollisionMeshBaked / m_CollisionMeshConvex
@@ -221,6 +238,11 @@ public sealed partial class MeshView
         {
             metrics = new(cursor.ReadSingle(), cursor.ReadSingle());
             if (hints?.GetBool(MeshLayoutHints.HasMeshMetrics2) == true) cursor.Skip(4); // m_MeshMetrics2
+        }
+        if (hints?.GetBool(MeshLayoutHints.HasBh3MeshOptimizedFlag) == true)
+        {
+            cursor.Skip(1); // m_MeshOptimized
+            cursor.Align(4);
         }
         bool? metricsDirty = null, closeCompression = null, streamingMesh = null;
         if (hints?.GetBool(MeshLayoutHints.HasMetricsDirty) == true)

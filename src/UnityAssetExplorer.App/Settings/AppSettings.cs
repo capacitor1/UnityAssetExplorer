@@ -16,6 +16,17 @@ internal sealed class AppSettings
 
     public string ProfileId { get; set; } = "unity.standard";
 
+    /// <summary>
+    /// Internal UnityCN key id in <c>storage/cnkeys.json</c>. Guid.Empty means no key selected;
+    /// values that cannot parse as a Guid are invalid settings and are repaired to Guid.Empty.
+    /// </summary>
+    public string UnityCnKeyId { get; set; } = Guid.Empty.ToString("D");
+
+    /// <summary>Legacy index migration only; omitted from new settings files.</summary>
+    [JsonPropertyName("UnityCnKeyIndex")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LegacyUnityCnKeyIndex { get; set; }
+
     public bool PreviewEnabled { get; set; } = true;
 
     public bool DisplayAssetInfo { get; set; } = true;
@@ -41,7 +52,7 @@ internal sealed class AppSettings
     public bool BindAnimatorAnimationClips { get; set; }
     public ModelTextureStorage ModelTextureStorage { get; set; } = ModelTextureStorage.External;
     public AnimatorExportFormat AnimatorExportFormat { get; set; } = AnimatorExportFormat.Gltf;
-    public AudioClipExportFormat AudioClipExportFormat { get; set; } = AudioClipExportFormat.OriginalFsb;
+    public AudioClipExportFormat AudioClipExportFormat { get; set; } = AudioClipExportFormat.OriginalPayload;
 
     /// <summary>Alternative managed BCn decoder. Built-in stays the validated default.</summary>
     public BcDecoderBackend BcDecoder { get; set; } = BcDecoderBackend.BuiltIn;
@@ -141,15 +152,54 @@ internal static class AppSettingsStore
                 settings.ProfileId = new AppSettings().ProfileId;
                 repaired = true;
             }
-            else
+            else if (!Core.Games.GamePluginRegistry.IsImplemented(settings.ProfileId))
             {
-                try { Core.Games.GamePluginRegistry.Resolve(settings.ProfileId); }
-                catch (ArgumentException)
+                settings.ProfileId = new AppSettings().ProfileId;
+                repaired = true;
+            }
+            var hasUnityCnKeyId = Guid.TryParse(settings.UnityCnKeyId, out var unityCnKeyId);
+            if (!hasUnityCnKeyId)
+            {
+                unityCnKeyId = Guid.Empty;
+            }
+
+            var legacyIndex = settings.LegacyUnityCnKeyIndex;
+            settings.LegacyUnityCnKeyIndex = null;
+            if (unityCnKeyId == Guid.Empty && legacyIndex is int legacy)
+            {
+                if (legacy >= 0)
                 {
-                    settings.ProfileId = new AppSettings().ProfileId;
+                    var keyStore = UnityCnKeyStore.Load();
+                    if (legacy < keyStore.Entries.Count && keyStore.Entries[legacy].IdValue != Guid.Empty)
+                    {
+                        unityCnKeyId = keyStore.Entries[legacy].IdValue;
+                        try
+                        {
+                            // Persist the generated/checked ids so the migrated selection stays stable.
+                            keyStore.Save();
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            repaired = true;
+                        }
+                    }
+                    else
+                    {
+                        repaired = true;
+                    }
+                }
+                else if (legacy < -1)
+                {
                     repaired = true;
                 }
             }
+
+            if (!hasUnityCnKeyId && settings.UnityCnKeyId is not null)
+            {
+                repaired = true;
+            }
+
+            settings.UnityCnKeyId = unityCnKeyId.ToString("D");
             if (settings.Cache is null)
             {
                 settings.Cache = new CacheOptions();
@@ -169,7 +219,7 @@ internal static class AppSettingsStore
             { settings.MaxDegreeOfParallelism = Environment.ProcessorCount; repaired = true; }
             if (!Enum.IsDefined(settings.ModelTextureStorage)) { settings.ModelTextureStorage = ModelTextureStorage.External; repaired = true; }
             if (!Enum.IsDefined(settings.AnimatorExportFormat)) { settings.AnimatorExportFormat = AnimatorExportFormat.Gltf; repaired = true; }
-            if (!Enum.IsDefined(settings.AudioClipExportFormat)) { settings.AudioClipExportFormat = AudioClipExportFormat.OriginalFsb; repaired = true; }
+            if (!Enum.IsDefined(settings.AudioClipExportFormat)) { settings.AudioClipExportFormat = AudioClipExportFormat.OriginalPayload; repaired = true; }
             if (!Enum.IsDefined(settings.BcDecoder)) { settings.BcDecoder = BcDecoderBackend.BuiltIn; repaired = true; }
             if (repaired)
             {

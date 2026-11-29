@@ -12,12 +12,15 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <Platforms>AnyCPU;x64</Platforms>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <!-- Keep Application.ProductVersion at the product version. The SDK otherwise appends the
+         local git HEAD as "+<sha>", which becomes stale in local publish smoke tests. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <PropertyGroup>
     <Company>UnityAssetExplorer</Company>
     <Product>UnityAssetExplorer</Product>
     <Copyright>Copyright © 2026 UnityAssetExplorer contributors</Copyright>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 </Project>

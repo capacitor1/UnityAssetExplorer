@@ -8,13 +8,13 @@ using System.Collections.Frozen;
 namespace UnityAssetExplorer.Core.Games.Hsr.Plugins;
 
 /// <summary>
-/// Owns the HSR AnimationClip layout. Core receives the standard AnimationClipData; the
+/// Owns the HSR-family AnimationClip layout. Core receives the standard AnimationClipData; the
 /// private dense encoded clip, binding tail, and range stay in the plugin-owned extension bag.
 /// </summary>
 internal sealed class HsrAnimationClipPlugin : IAssetTypePlugin
 {
-    // AnimeStudio/Classes/AnimationClip.cs ClipMuscleConstant.HasShortIndexArray.
-    private static readonly FrozenSet<string> ShortIndexHashes = new[]
+    // AnimeStudio/Classes/AnimationClip.cs ClipMuscleConstant.HasShortIndexArray for live HSR.
+    private static readonly FrozenSet<string> LiveShortIndexHashes = new[]
     {
         "AC7ACA4D7AF2D1C1A4498E0FC82DA456",
         "E708B1872AE48FD688AC012DF4A7A178",
@@ -22,18 +22,38 @@ internal sealed class HsrAnimationClipPlugin : IAssetTypePlugin
         "82E1E738FBDE87C5A8DAE868F0578A4D",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    private static readonly AssetHints BaseLayout = new(new Dictionary<string, bool>
-    {
-        [AnimationClipLayoutHints.HasDenseEncodedClip] = true,
-        [AnimationClipLayoutHints.HasInlineEncodedClipTail] = true,
-    }, new Dictionary<string, int>
-    {
-        // The reference leaves four trailing bytes unread after the event list. They are
-        // constant in every local sample; preserve them as declared opaque bytes.
-        [AnimationClipLayoutHints.InlineEncodedClipTailOpaqueTrailerSize] = 4,
-    });
+    private readonly FrozenSet<string> _shortIndexHashes;
+    private readonly AssetHints _baseLayout;
+    private readonly string _name;
 
-    public string Name => "hoyo.hsr.animation-clip";
+    /// <summary>Live HSR: known Int16 type hashes and four opaque bytes after the event list.</summary>
+    public HsrAnimationClipPlugin()
+        : this("hoyo.hsr.animation-clip", 4, LiveShortIndexHashes)
+    {
+    }
+
+    /// <summary>
+    /// Builds a family variant. CBT2 has no short-index type hashes and no trailing opaque bytes;
+    /// its encoded ACL/binding tail is otherwise the same as live HSR.
+    /// </summary>
+    public HsrAnimationClipPlugin(string name, int opaqueTrailerSize,
+        IEnumerable<string>? shortIndexHashes = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegative(opaqueTrailerSize);
+        _name = name;
+        _shortIndexHashes = shortIndexHashes?.ToFrozenSet(StringComparer.Ordinal) ?? FrozenSet<string>.Empty;
+        _baseLayout = new AssetHints(new Dictionary<string, bool>
+        {
+            [AnimationClipLayoutHints.HasDenseEncodedClip] = true,
+            [AnimationClipLayoutHints.HasInlineEncodedClipTail] = true,
+        }, new Dictionary<string, int>
+        {
+            [AnimationClipLayoutHints.InlineEncodedClipTailOpaqueTrailerSize] = opaqueTrailerSize,
+        });
+    }
+
+    public string Name => _name;
     public int Priority => 100;
 
     /// <summary>Only AnimationClip objects; lets this plugin share priority 100 with the Animator plugin.</summary>
@@ -93,13 +113,13 @@ internal sealed class HsrAnimationClipPlugin : IAssetTypePlugin
         return clip;
     }
 
-    private static AssetHints Layout(bool shortIndex)
-        => BaseLayout.With(new Dictionary<string, bool>
+    private AssetHints Layout(bool shortIndex)
+        => _baseLayout.With(new Dictionary<string, bool>
         {
             [AnimationClipLayoutHints.HasShortIndexArray] = shortIndex,
         });
 
-    private static bool? ResolveShortIndexArray(AssetEntry entry)
+    private bool? ResolveShortIndexArray(AssetEntry entry)
     {
         if (entry.HasTypeTree)
         {
@@ -116,6 +136,6 @@ internal sealed class HsrAnimationClipPlugin : IAssetTypePlugin
         }
 
         var hash = Convert.ToHexString(entry.File.Index.Types[entry.Info.TypeId].OldTypeHash ?? []);
-        return ShortIndexHashes.Contains(hash) ? true : null;
+        return _shortIndexHashes.Contains(hash) ? true : null;
     }
 }

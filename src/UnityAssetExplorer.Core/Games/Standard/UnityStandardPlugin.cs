@@ -1,4 +1,6 @@
 using UnityAssetExplorer.Core.Formats.Container.Bundle;
+using UnityAssetExplorer.Core.Formats.Container.Gzip;
+using UnityAssetExplorer.Core.Formats.Container.Web;
 
 namespace UnityAssetExplorer.Core.Games.Standard;
 
@@ -6,5 +8,6 @@ namespace UnityAssetExplorer.Core.Games.Standard;
 public static class UnityStandardPlugin
 {
     public const string PluginId = "unity.standard";
-    public static GamePlugin Instance { get; } = new(PluginId, "Unity (Standard)", [new UnityFsContainerHandler()]);
+    public static GamePlugin Instance { get; } = new(PluginId, "Unity (Standard)",
+        [new GzipContainerHandler(), new UnityWebDataContainerHandler(), new UnityFsContainerHandler()]);
 }

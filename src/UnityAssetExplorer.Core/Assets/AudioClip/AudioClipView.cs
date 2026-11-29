@@ -37,8 +37,9 @@ public sealed record AudioClipInfo(
 }
 
 /// <summary>
-/// AudioClip body plus a lazy handle to its raw payload. Unity stores audio as an FSB container
-/// (usually FSB5); the explorer exports those bytes unchanged and does not decode to WAV.
+/// AudioClip body plus a lazy handle to its raw payload. Unity normally stores encoded audio in an
+/// FSB container (FSB4/FSB5), but WebGL builds keep AAC inside an ISOBMFF (MP4) file; the payload
+/// bytes are exported unchanged and are never decoded to WAV unless requested.
 /// </summary>
 public sealed class AudioClipView
 {
@@ -186,18 +187,23 @@ public sealed class AudioClipView
         return new AudioClipView(info, objectSource, cursor.Position);
     }
 
-    public bool IsFsb
+    /// <summary>
+    /// Container facts read from the payload's own bytes (at most the first 12 bytes). The export
+    /// extension and the preview path follow this value, not <see cref="AudioClipInfo.CompressionFormat"/>.
+    /// </summary>
+    public AudioClipPayload Payload
     {
         get
         {
-            if (Info.Size < 4)
+            Span<byte> header = stackalloc byte[12];
+            var length = (int)Math.Min(header.Length, Info.Size);
+            if (length <= 0)
             {
-                return false;
+                return new AudioClipPayload(AudioClipPayloadKind.Unknown, ".bin");
             }
 
-            Span<byte> magic = stackalloc byte[4];
-            _dataSource.ReadExactly(_dataOffset, magic);
-            return magic.SequenceEqual("FSB5"u8) || magic.SequenceEqual("FSB4"u8);
+            _dataSource.ReadExactly(_dataOffset, header[..length]);
+            return AudioClipPayload.Detect(header[..length]);
         }
     }
 
@@ -208,7 +214,7 @@ public sealed class AudioClipView
     public Stream OpenDataStream(CancellationToken cancellationToken = default)
         => new SourceReadStream(DataSlice, cancellationToken);
 
-    public void CopyTo(Stream destination)
+    public void CopyTo(Stream destination, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
 
@@ -218,6 +224,7 @@ public sealed class AudioClipView
             var copied = 0L;
             while (copied < Info.Size)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var count = (int)Math.Min(buffer.Length, Info.Size - copied);
                 _dataSource.ReadExactly(_dataOffset + copied, buffer.AsSpan(0, count));
                 destination.Write(buffer, 0, count);
@@ -238,9 +245,10 @@ public sealed class AudioClipView
         return result;
     }
 
-    public long Export(string path)
+    public long Export(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
         if (directory is not null)
@@ -249,7 +257,7 @@ public sealed class AudioClipView
         }
 
         using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
-        CopyTo(stream);
+        CopyTo(stream, cancellationToken);
         stream.Flush();
         return stream.Length;
     }

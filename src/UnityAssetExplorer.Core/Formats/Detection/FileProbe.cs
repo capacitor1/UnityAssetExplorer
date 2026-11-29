@@ -11,6 +11,7 @@ public static class FileProbe
 {
     private static ReadOnlySpan<byte> UnityFsMagic => "UnityFS\0"u8;
     private static ReadOnlySpan<byte> UnityWebMagic => "UnityWeb"u8;
+    private static ReadOnlySpan<byte> UnityWebDataMagic => "UnityWebData1.0"u8;
     private static ReadOnlySpan<byte> UnityRawMagic => "UnityRaw"u8;
 
     public static FileKind Detect(IRandomAccessSource source)
@@ -31,11 +32,20 @@ public static class FileProbe
 
     public static FileKind Detect(ReadOnlySpan<byte> header, long sourceLength)
     {
-        if (header.StartsWith(UnityFsMagic) ||
-            header.StartsWith(UnityWebMagic) ||
-            header.StartsWith(UnityRawMagic))
+        if (header.StartsWith(UnityFsMagic))
         {
-            return header.StartsWith(UnityFsMagic) ? FileKind.UnityFsBundle : FileKind.UnityWebBundle;
+            return FileKind.UnityFsBundle;
+        }
+
+        // "UnityWebData1.0" also starts with the legacy "UnityWeb" bundle magic, so probe it first.
+        if (header.StartsWith(UnityWebDataMagic))
+        {
+            return FileKind.UnityWebData;
+        }
+
+        if (header.StartsWith(UnityWebMagic) || header.StartsWith(UnityRawMagic))
+        {
+            return FileKind.UnityWebBundle;
         }
 
         if (header.Length >= 2 && header[0] == 0x1F && header[1] == 0x8B)
@@ -49,7 +59,7 @@ public static class FileProbe
             return FileKind.Zip;
         }
 
-        if (LooksLikeSerializedFile(header))
+        if (LooksLikeSerializedFile(header, sourceLength))
         {
             return FileKind.SerializedFile;
         }
@@ -57,12 +67,20 @@ public static class FileProbe
         return LooksLikeText(header) ? FileKind.Text : FileKind.Unknown;
     }
 
-    private static bool LooksLikeSerializedFile(ReadOnlySpan<byte> header)
+    private static bool LooksLikeSerializedFile(ReadOnlySpan<byte> header, long sourceLength)
     {
-        // The probe deliberately validates only the signature/version shape. A stale fileSize,
-        // zero metadataSize, or a writer-specific dataOffset must still be classified here so the
-        // real parser can report the actual format error instead of the probe hiding the file.
+        // The probe deliberately validates only the signature/version shape. A stale fileSize, zero
+        // metadataSize, or a writer-specific dataOffset must still be classified here so the real
+        // parser can report the actual format error instead of the probe hiding the file. A metadata
+        // size larger than the source cannot be valid, and rejecting it keeps container signatures
+        // whose size bytes happen to look like a version from being classified as SerializedFile.
         if (header.Length < 20)
+        {
+            return false;
+        }
+
+        var metadataSize = BinaryPrimitives.ReadUInt32BigEndian(header);
+        if (metadataSize > sourceLength)
         {
             return false;
         }

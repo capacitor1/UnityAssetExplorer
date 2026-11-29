@@ -1,5 +1,6 @@
 // ENCR/UnityFS header and block protocol: AnimeStudio/BundleFile.cs + Crypto/Mr0kUtils.cs (MIT).
 // The handler is registered only by the explicitly selected HSR plugin.
+using System.Buffers.Binary;
 using UnityAssetExplorer.Core.Formats.Container.Bundle;
 using UnityAssetExplorer.Core.Games.Hsr.Crypto;
 using UnityAssetExplorer.Core.IO;
@@ -31,6 +32,19 @@ internal static class HsrBundleLayoutReader
         Span<byte> header = stackalloc byte[EncrMagic.Length];
         source.ReadExactly(0, header);
         return header.SequenceEqual(EncrMagic);
+    }
+
+    internal static bool TryGetUnitLength(IRandomAccessSource source, out long length)
+    {
+        length = 0;
+        if (source.Length < 13) return false;
+        Span<byte> header = stackalloc byte[13];
+        source.ReadExactly(0, header);
+        if (!header[..EncrMagic.Length].SequenceEqual(EncrMagic)) return false;
+        var declared = BinaryPrimitives.ReadInt64BigEndian(header[EncrMagic.Length..]);
+        if (declared <= 0 || declared > source.Length) return false;
+        length = declared;
+        return true;
     }
 
     internal static HsrBundleLayout Read(IRandomAccessSource source, TempCache cache,

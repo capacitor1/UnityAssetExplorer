@@ -17,6 +17,7 @@ public static class AclWorker
     internal static ReadOnlySpan<byte> RawRequestMagic => "UAEACL02"u8;
     internal static ReadOnlySpan<byte> SrRequestMagic => "UAEACL03"u8;
     internal static ReadOnlySpan<byte> SplitRequestMagic => "UAEACL04"u8;
+    internal static ReadOnlySpan<byte> MhyRequestMagic => "UAEACL05"u8;
     internal static ReadOnlySpan<byte> ResponseMagic => "UAEACLR1"u8;
     public static int Run(string libraryPath, Stream input, Stream output, CancellationToken cancellationToken = default)
     {
@@ -32,6 +33,8 @@ public static class AclWorker
                 return RunRaw(libraryPath, reader, writer, cancellationToken);
             if (magic.AsSpan().SequenceEqual(SrRequestMagic))
                 return RunSr(libraryPath, reader, writer, cancellationToken);
+            if (magic.AsSpan().SequenceEqual(MhyRequestMagic))
+                return RunMhy(libraryPath, reader, writer, cancellationToken);
             if (magic.AsSpan().SequenceEqual(SplitRequestMagic))
                 return RunSplit(libraryPath, reader, writer, cancellationToken);
             if (!magic.AsSpan().SequenceEqual(RequestMagic)) throw new InvalidDataException("Invalid ACL worker request protocol.");
@@ -93,6 +96,60 @@ public static class AclWorker
                 if (decoded.TimesCount <= 0 || decoded.ValuesCount <= 0 ||
                     decoded.ValuesCount % decoded.TimesCount != 0 || decoded.Times == 0 || decoded.Values == 0)
                     throw new InvalidDataException("ACL SR DLL returned an empty or inconsistent frame/channel matrix.");
+                var frames = (uint)decoded.TimesCount;
+                var channels = (uint)(decoded.ValuesCount / decoded.TimesCount);
+                var rate = 1f;
+                if (decoded.TimesCount > 1)
+                {
+                    var t0 = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(decoded.Times));
+                    var t1 = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(decoded.Times, 4));
+                    if (float.IsFinite(t0) && float.IsFinite(t1) && t1 > t0) rate = 1f / (t1 - t0);
+                }
+                if (!float.IsFinite(rate) || rate <= 0) rate = 1f;
+                writer.Write(ResponseMagic); writer.Write(0); writer.Write(frames); writer.Write(channels); writer.Write(rate);
+                responseStarted = true;
+                CopyPointer(decoded.Times, (long)decoded.TimesCount * 4, writer.BaseStream, cancellationToken);
+                CopyPointer(decoded.Values, (long)decoded.ValuesCount * 4, writer.BaseStream, cancellationToken);
+                writer.Flush();
+                return 0;
+            }
+            finally { if (decoded.Times != 0 || decoded.Values != 0) library.Release(ref decoded); }
+        }
+        catch (OperationCanceledException) { return 3; }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException or NotSupportedException or
+            OverflowException or OutOfMemoryException or InvalidOperationException or System.ComponentModel.Win32Exception or
+            BadImageFormatException or DllNotFoundException or EntryPointNotFoundException or UnauthorizedAccessException)
+        {
+            if (!responseStarted)
+            {
+                writer.Write(ResponseMagic); writer.Write(1); writer.Write(exception.Message); writer.Flush();
+            }
+            return 2;
+        }
+    }
+
+    private static int RunMhy(string libraryPath, BinaryReader reader, BinaryWriter writer,
+        CancellationToken cancellationToken)
+    {
+        var responseStarted = false;
+        try
+        {
+            var length = reader.ReadInt64();
+            if (length < 12) throw new InvalidDataException("ACL MHY clip is smaller than its header.");
+            using var clip = NativeSource.Read(reader.BaseStream, length, cancellationToken);
+            if (reader.BaseStream.ReadByte() != -1) throw new InvalidDataException("ACL MHY request has undeclared trailing input.");
+            var declared = Marshal.ReadInt32(clip.Address);
+            if (declared < 12 || declared > length)
+                throw new InvalidDataException($"ACL MHY header declares {declared} bytes; input has {length}.");
+            using var library = new AclMhyLegacyLibrary(libraryPath);
+            var decoded = new AclMhyLegacyLibrary.Output();
+            try
+            {
+                library.Decode(clip.Address, ref decoded);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (decoded.TimesCount <= 0 || decoded.ValuesCount <= 0 ||
+                    decoded.ValuesCount % decoded.TimesCount != 0 || decoded.Times == 0 || decoded.Values == 0)
+                    throw new InvalidDataException("ACL MHY DLL returned an empty or inconsistent frame/channel matrix.");
                 var frames = (uint)decoded.TimesCount;
                 var channels = (uint)(decoded.ValuesCount / decoded.TimesCount);
                 var rate = 1f;

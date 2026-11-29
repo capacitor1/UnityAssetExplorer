@@ -40,6 +40,13 @@ public static class RendererLayoutHints
 
     /// <summary>A float culling distance follows the culling-rate bytes.</summary>
     public const string HasCullingDistance = "renderer.hasCullingDistance";
+
+    /// <summary>
+    /// Legacy BH3 renderer control block: an allow-half-resolution byte after the stock fields,
+    /// followed by an optional GPU-query byte when the object's header probe succeeds, an optional
+    /// rendering-layer mask, and a highest-mip flag after sorting.
+    /// </summary>
+    public const string HasBh3ControlFields = "renderer.hasBh3ControlFields";
 }
 
 /// <summary>Additional control bytes in declaration order; byte-valued flags are not normalized.</summary>
@@ -87,6 +94,8 @@ internal static class RendererReader
         SerializedObjectHeader.SkipEditorExtension(cursor, fileVersion, targetPlatform);
         var gameObject = PPtr.Read(ref cursor, fileVersion);
         var controlStart = cursor.Position;
+        var bh3Control = hints?.GetBool(RendererLayoutHints.HasBh3ControlFields) == true;
+        var bh3NewHeader = bh3Control && Bh3HasNewHeader(cursor);
         var enabled = cursor.ReadBoolean();
         RendererAdditionalControlFields? additionalControls = null;
         IRandomAccessSource? controlHeader = null;
@@ -104,6 +113,11 @@ internal static class RendererReader
             {
                 cursor.Skip(2);
                 if (version.AtLeast(2017, 2)) cursor.Skip(1);
+                if (bh3Control)
+                {
+                    cursor.Skip(1); // m_AllowHalfResolution
+                    if (bh3NewHeader) cursor.Skip(1); // m_EnableGpuQuery
+                }
                 if (hints?.GetBool(RendererLayoutHints.HasAdditionalControlFields) == true)
                     additionalControls = ReadAdditionalControlFields(cursor, hints);
                 if (version.AtLeast(2021, 1)) cursor.Skip(1);
@@ -130,7 +144,7 @@ internal static class RendererReader
                 controlHeader = cursor.ReadSlice(controlEnd - controlStart);
             }
             if (hints?.GetBool(RendererLayoutHints.HasPlatformSpecificCastShadows) == true) cursor.Skip(4);
-            if (version.Major >= 2018) cursor.Skip(4);
+            if (version.Major >= 2018 || (bh3Control && bh3NewHeader)) cursor.Skip(4);
             if (version.AtLeast(2018, 3)) cursor.Skip(4);
             lightmapIndex = cursor.ReadUInt16();
             lightmapIndexDynamic = cursor.ReadUInt16();
@@ -250,9 +264,25 @@ internal static class RendererReader
         };
     }
 
-    private static RendererAdditionalControlFields ReadAdditionalControlFields(SourceCursor cursor, AssetHints hints)
+    private static bool Bh3HasNewHeader(SourceCursor cursor)
     {
-        var decals = cursor.ReadByte();
+        // AnimeStudio's CheckHeader(0x12): true when the first -1 short lands exactly at the
+        // 18-byte probe boundary, which distinguishes the newer BH3 control header.
+        var start = cursor.Position;
+        var limit = checked(start + 0x12);
+        short value = 0;
+        while (value != -1 && cursor.Position <= limit && cursor.Length - cursor.Position >= 2)
+        {
+            value = cursor.ReadInt16();
+        }
+
+        var result = cursor.Position - start == 0x12;
+        cursor.Position = start;
+        return result;
+    }
+
+    private static RendererAdditionalControlFields ReadAdditionalControlFields(SourceCursor cursor, AssetHints hints)
+    {        var decals = cursor.ReadByte();
         var shadowCulling = cursor.ReadByte();
         var gpuQuery = cursor.ReadByte();
         var halfResolution = cursor.ReadByte();

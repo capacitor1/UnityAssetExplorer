@@ -10,20 +10,34 @@ namespace UnityAssetExplorer.App;
 
 public sealed partial class MainForm
 {
-    private static AssetSession CreateSession(Settings.AppSettings settings)
+    private static AssetSession CreateSession(Settings.AppSettings settings, string? unityVersionOverride)
     {
         var textureDecoding = new Core.Assets.Texture2D.TextureDecodingOptions
         {
             BcDecoder = settings.BcDecoder,
             PreserveHdrTextures = settings.PreserveHdrTextures,
         };
+        // The generic UnityCN plugin takes the selected key from the host key list. No key means
+        // no session; the load gate opens the key dialog before this worker starts.
+        byte[]? unityCnKey = null;
+        if (GamePluginRegistry.RequiresUnityCnKey(settings.ProfileId))
+        {
+            var keyStore = Settings.UnityCnKeyStore.Load();
+            var keyId = ParseUnityCnKeyId(settings.UnityCnKeyId);
+            if (!keyStore.TryGetKey(keyId, out unityCnKey, out var keyError))
+            {
+                throw new InvalidOperationException(keyError ?? "No UnityCN key is selected.");
+            }
+        }
+
         // Ooz is a lazily loaded host-owned decoder. Passing it to every profile keeps the
         // App free of game names while plugins that need Oodle can use it.
         var decoder = new OozBlockDecoder();
         try
         {
             var session = AssetSession.Create(settings.Cache,
-                GamePluginRegistry.Resolve(settings.ProfileId, decoder), textureDecoding);
+                GamePluginRegistry.Resolve(settings.ProfileId, decoder, unityCnKey), textureDecoding,
+                unityVersionOverride);
             session.AddOwnedResource(decoder);
             return session;
         }
@@ -36,9 +50,10 @@ public sealed partial class MainForm
 
     private async void OnLoadFile(object? sender, EventArgs e)
     {
-        if (_busy || _closing)
+        if (_closing) return;
+        if (_busy)
         {
-            _statusLabel.Text = "Abort the current operation first.";
+            ShowBusyMessage();
             return;
         }
 
@@ -71,16 +86,15 @@ public sealed partial class MainForm
 
     private async void OnLoadFolder(object? sender, EventArgs e)
     {
-        if (_busy || _closing)
+        if (_closing) return;
+        if (_busy)
         {
-            _statusLabel.Text = "Abort the current operation first.";
+            ShowBusyMessage();
             return;
         }
 
         using var dialog = new FolderBrowserDialog
         {
-            Description = "Select a folder",
-            UseDescriptionForTitle = true,
             ShowNewFolderButton = true,
         };
         if (!string.IsNullOrEmpty(_settings.LastOpenDirectory))
@@ -100,7 +114,12 @@ public sealed partial class MainForm
 
     private async void OnDragDropAsync(object? sender, DragEventArgs e)
     {
-        if (_busy || _closing) return;
+        if (_closing) return;
+        if (_busy)
+        {
+            ShowBusyMessage();
+            return;
+        }
         if (e.Data?.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0)
         {
             return;
@@ -221,8 +240,128 @@ public sealed partial class MainForm
 
         _settings.ProfileId = dialog.SelectedProfileId;
         SaveSettings();
-        _statusLabel.Text = $"Profile set to {_settings.ProfileId}; reload files to apply it.";
+        _unityVersionOverride = null;
+        var fixedVersion = GamePluginRegistry.FixedUnityVersion(_settings.ProfileId);
+        _statusLabel.Text = fixedVersion is not null
+            ? $"Profile set to {_settings.ProfileId}; Unity version is fixed to {fixedVersion}."
+            : GamePluginRegistry.RequiresUnityCnKey(_settings.ProfileId)
+                ? "Profile set to Unity (CN); select a UnityCN key before loading files."
+                : $"Profile set to {_settings.ProfileId}; reload files to apply it.";
     }
+
+    private void OnSelectUnityCnKey(object? sender, EventArgs e)
+    {
+        if (_closing) return;
+        var currentId = ParseUnityCnKeyId(_settings.UnityCnKeyId);
+        using var dialog = new UnityCnKeyDialog(currentId);
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        _settings.UnityCnKeyId = dialog.SelectedKeyId.ToString("D");
+        SaveSettings();
+        _statusLabel.Text = dialog.SelectedKeyId == Guid.Empty
+            ? "UnityCN key cleared."
+            : "UnityCN key selected; reload files to apply it.";
+    }
+
+    private void OnCustomUnityVersion(object? sender, EventArgs e)
+    {
+        if (_closing) return;
+        var fixedVersion = GamePluginRegistry.FixedUnityVersion(_settings.ProfileId);
+        using var dialog = new UnityVersionDialog(_unityVersionOverride, fixedVersion, _loadedUnityVersions);
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        if (dialog.IsFixed)
+        {
+            _statusLabel.Text = $"Unity version is fixed to {fixedVersion} by {_settings.ProfileId}.";
+            return;
+        }
+
+        _unityVersionOverride = dialog.SelectedVersion;
+        _statusLabel.Text = _unityVersionOverride is null
+            ? "Unity version: use each file's own version on the next load."
+            : $"Unity version set to {_unityVersionOverride}; applies to the next load.";
+    }
+
+    private static LoadedUnityVersion[] BuildLoadedUnityVersions(IReadOnlyList<AssetFile> files)
+    {
+        if (files.Count == 0)
+        {
+            return [];
+        }
+
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var order = new List<string>();
+        foreach (var file in files)
+        {
+            if (!counts.TryGetValue(file.UnityVersion, out var count))
+            {
+                order.Add(file.UnityVersion);
+            }
+
+            counts[file.UnityVersion] = count + 1;
+        }
+
+        var versions = new LoadedUnityVersion[order.Count];
+        for (var index = 0; index < order.Count; index++)
+        {
+            var version = order[index];
+            versions[index] = new LoadedUnityVersion(version, counts[version]);
+        }
+
+        return versions;
+    }
+
+    /// <summary>
+    /// Unity (CN) cannot open anything without a key. If the saved index is missing or invalid,
+    /// tell the user and open the key list; canceling aborts the load instead of trying a bad key.
+    /// </summary>
+    private bool EnsureUnityCnKeySelected()
+    {
+        if (!GamePluginRegistry.RequiresUnityCnKey(_settings.ProfileId))
+        {
+            return true;
+        }
+
+        var keyStore = Settings.UnityCnKeyStore.Load();
+        var currentId = ParseUnityCnKeyId(_settings.UnityCnKeyId);
+        if (keyStore.TryGetKey(currentId, out _, out _))
+        {
+            return true;
+        }
+
+        _statusLabel.Text = "Unity (CN) requires a key.";
+        MessageBox.Show(this,
+            "No UnityCN key is selected.\n\nChoose a key in the window that opens next.",
+            "UnityCN key required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        using var dialog = new UnityCnKeyDialog(currentId);
+        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedKeyId == Guid.Empty)
+        {
+            _statusLabel.Text = "No UnityCN key selected; nothing was loaded.";
+            return false;
+        }
+
+        _settings.UnityCnKeyId = dialog.SelectedKeyId.ToString("D");
+        SaveSettings();
+
+        var updated = Settings.UnityCnKeyStore.Load();
+        if (!updated.TryGetKey(dialog.SelectedKeyId, out _, out var error))
+        {
+            ShowError("UnityCN key", error ?? "The selected key is not usable.");
+            return false;
+        }
+
+        _statusLabel.Text = $"UnityCN key selected: {updated.DisplayNameAt(dialog.SelectedKeyId)}";
+        return true;
+    }
+
+    private static Guid ParseUnityCnKeyId(string text) =>
+        Guid.TryParse(text, out var id) ? id : Guid.Empty;
 
     private async Task LoadInputAsync(IEnumerable<string> files, string displayName)
     {
@@ -232,9 +371,15 @@ public sealed partial class MainForm
             return;
         }
 
+        if (!EnsureUnityCnKeySelected())
+        {
+            return;
+        }
+
         var cancellationToken = BeginOperation(indeterminate: false);
         BeginLoadProgress(files is IReadOnlyList<string> knownFiles ? knownFiles.Count : 0);
         var settings = _settings.Snapshot();
+        var unityVersionOverride = _unityVersionOverride;
         _statusLabel.Text = files is IReadOnlyList<string> ? "Loading..." : "Enumerating input files...";
         AssetSession? session = null;
         var completed = false;
@@ -250,7 +395,7 @@ public sealed partial class MainForm
                 var fileList = files as IReadOnlyList<string> ?? CollectInputFiles(files, workerToken);
                 var loadDegree = settings.MaxDegreeOfParallelism == -1
                     ? Environment.ProcessorCount : settings.MaxDegreeOfParallelism;
-                var created = CreateSession(settings);
+                var created = CreateSession(settings, unityVersionOverride);
                 try
                 {
                     // Core owns deterministic merging, per-input failure isolation and progress.
@@ -259,7 +404,8 @@ public sealed partial class MainForm
                     var typeSupport = new AssetTypeSupport(created.Plugin.Exporters);
                     var rows = AssetRow.CreateRows(catalog, created.Diagnostics, loadDegree, progress, created.Cache, workerToken, typeSupport);
                     var listData = AssetListData.Prepare(catalog, created.Files, progress, workerToken);
-                    return (Session: created, Catalog: catalog, Rows: rows, ListData: listData);
+                    var versions = BuildLoadedUnityVersions(created.Files);
+                    return (Session: created, Catalog: catalog, Rows: rows, ListData: listData, Versions: versions);
                 }
                 catch
                 {
@@ -290,7 +436,7 @@ public sealed partial class MainForm
 
             try
             {
-                BindSession(session, result.Catalog, result.Rows, result.ListData, displayName);
+                BindSession(session, result.Catalog, result.Rows, result.ListData, result.Versions, displayName);
             }
             catch
             {
@@ -341,13 +487,15 @@ public sealed partial class MainForm
         }
     }
 
-    private void BindSession(AssetSession session, AssetCatalog catalog, AssetRow[] rows, AssetListData listData, string displayName)
+    private void BindSession(AssetSession session, AssetCatalog catalog, AssetRow[] rows,
+        AssetListData listData, LoadedUnityVersion[] loadedUnityVersions, string displayName)
     {
         // The old view and backing cache have already been retired, with disposal off-thread.
         _previewWork = new BackgroundWorkScope();
         _typeSupport = new AssetTypeSupport(session.Plugin.Exporters);
         _session = session;
         _catalog = catalog;
+        _loadedUnityVersions = loadedUnityVersions;
         _previewService = new PreviewService(session, catalog);
 
         _allRows = rows;
@@ -404,6 +552,7 @@ public sealed partial class MainForm
         _filterGeneration++;
         _previewService = null;
         _session = null;
+        _loadedUnityVersions = [];
         _typeSupport = AssetTypeSupport.Default;
         _catalog = null;
         _allRows = [];
@@ -483,6 +632,10 @@ public sealed partial class MainForm
             AttributesToSkip = 0,
             ReturnSpecialDirectories = false,
         });
+
+    private void ShowBusyMessage()
+        => MessageBox.Show(this, "Abort the current operation first.", "UnityAssetExplorer",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     private static string GetFolderDisplayName(string folder)
     {

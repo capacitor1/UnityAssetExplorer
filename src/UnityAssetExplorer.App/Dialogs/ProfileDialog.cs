@@ -1,3 +1,4 @@
+using UnityAssetExplorer.App.Ui;
 using UnityAssetExplorer.Core.Games;
 
 namespace UnityAssetExplorer.App.Dialogs;
@@ -34,6 +35,7 @@ internal sealed class ProfileDialog : Form
         _currentProfileId = currentProfileId;
         _tentativeId = ResolveTentativeId(currentProfileId);
 
+        Icon = AppIcon.Value;
         Text = "Select Game";
         FormBorderStyle = FormBorderStyle.Sizable;
         StartPosition = FormStartPosition.CenterParent;

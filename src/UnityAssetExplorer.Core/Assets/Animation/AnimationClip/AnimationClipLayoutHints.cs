@@ -9,6 +9,12 @@ public static class AnimationClipLayoutHints
     /// <summary>The inline muscle's Clip structure contains an aligned encoded byte array and a UInt32 channel count.</summary>
     public const string HasInlineAclClip = "animationClip.hasInlineAclClip";
 
+    /// <summary>
+    /// The inline ACL clip is the legacy MHY uniformly-sampled form: an aligned encoded byte array
+    /// and a UInt32 channel count, decoded by the MHY ABI rather than the GI database decoder.
+    /// </summary>
+    public const string HasMhyInlineAclClip = "animationClip.hasMhyInlineAclClip";
+
     /// <summary>Declared opaque bytes after a zero-muscle object's events, not permission to skip arbitrary remaining data.</summary>
     public const string ZeroMuscleOpaqueTrailerSize = "animationClip.zeroMuscleOpaqueTrailerSize";
 
@@ -64,6 +70,19 @@ public static class AnimationClipLayoutHints
     /// byte array. The two blobs are decoded as separate transform/scalar streams.
     /// </summary>
     public const string HasSplitTransformScalarAcl = "animationClip.hasSplitTransformScalarAcl";
+
+    /// <summary>
+    /// The muscle clip's <c>Clip</c> struct carries a <c>m_QuantizedClip</c> between its constant
+    /// clip and its timing fields. Its scalar header and byte array are consumed as opaque data;
+    /// the ordinary streamed/dense/constant samples remain the decoded source.
+    /// </summary>
+    public const string HasQuantizedClip = "animationClip.hasQuantizedClip";
+
+    /// <summary>
+    /// The muscle clip's <c>Clip</c> struct carries a <c>m_PredictClip</c> after the quantized clip
+    /// (or after the constant clip when no quantized clip exists). Consumed as opaque data.
+    /// </summary>
+    public const string HasPredictClip = "animationClip.hasPredictClip";
 
     /// <summary>A StreamingInfo block is serialized after the event list even without a relative muscle.</summary>
     public const string HasStreamingInfo = "animationClip.hasStreamingInfo";

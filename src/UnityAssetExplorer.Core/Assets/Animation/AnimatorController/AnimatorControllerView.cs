@@ -25,7 +25,8 @@ public sealed partial class AnimatorControllerView
         IReadOnlyList<BehaviourRange> behaviourRanges, IReadOnlyList<uint> behaviourIndices,
         IReadOnlyList<PPtr> stateMachineBehaviours, bool? multiThreadedStateMachine,
         IReadOnlyList<ControllerBlendTreeTriangleTable> blendTreeTriangles,
-        IRandomAccessSource originalSource, long serializedBytesConsumed)
+        IRandomAccessSource originalSource, long serializedBytesConsumed,
+        IRandomAccessSource? opaqueTail)
     {
         Name = name;
         Tos = tos;
@@ -40,6 +41,7 @@ public sealed partial class AnimatorControllerView
         BlendTreeTriangleTables = blendTreeTriangles;
         OriginalSource = originalSource;
         SerializedBytesConsumed = serializedBytesConsumed;
+        OpaqueTail = opaqueTail;
     }
 
     public string Name { get; }
@@ -57,6 +59,8 @@ public sealed partial class AnimatorControllerView
     public IReadOnlyList<ControllerBlendTreeTriangleTable> BlendTreeTriangleTables { get; }
     public IRandomAccessSource OriginalSource { get; }
     public long SerializedBytesConsumed { get; }
+    /// <summary>Borrowed bytes after the clip table that this layout does not interpret.</summary>
+    public IRandomAccessSource? OpaqueTail { get; }
 
     public static AnimatorControllerView Read(AssetEntry entry, CancellationToken cancellationToken = default)
         => AssetReadDispatcher.Read(entry, () => ReadStandard(entry, cancellationToken), cancellationToken);
@@ -198,6 +202,10 @@ public sealed partial class AnimatorControllerView
             cursor.Skip(16);
         }
 
+        IRandomAccessSource? opaqueTail = null;
+        if (layout.PreserveOpaqueTail && cursor.Remaining > 0)
+            opaqueTail = cursor.ReadSlice(cursor.Remaining, "animator-controller-tail");
+
         if (cursor.Position != cursor.Length)
         {
             throw new InvalidDataException(
@@ -206,7 +214,7 @@ public sealed partial class AnimatorControllerView
         }
 
         return new AnimatorControllerView(name, tos, clips, evaluate, runtimeSize, stateEvaluations.AsReadOnly(),
-            ranges, indices, behaviours, multiThreaded, triangles.AsReadOnly(), source, cursor.Position);
+            ranges, indices, behaviours, multiThreaded, triangles.AsReadOnly(), source, cursor.Position, opaqueTail);
     }
 
     private static void SkipControllerConstant(

@@ -4,20 +4,28 @@ UnityAssetExplorer is distributed under the MIT License. See [LICENSE](LICENSE).
 
 This notice lists third-party components used by the application. The retained
 license files in this folder are authoritative; this summary does not replace them.
-No game assets, encryption keys, or private game DLLs are included.
+No game asset data or private game DLLs are included. The bundled UnityCN key list is the
+public `CNKeys.json` data from MIT-licensed AnimeStudio (display names and 16-byte hex keys only;
+the unused ID column is dropped).
 
 ## Application references and derived implementations
 
 - **AnimeStudio** / **AssetStudio** (MIT). Format field order, container facts and  selected small algorithms were referenced or reimplemented; I/O, lifetimes, caches
-  and export orchestration are original.
+  and export orchestration are original. The seed `storage/cnkeys.json` is derived from
+  AnimeStudio's `CNKeys.json` (game name + key only).
   License: [AnimeStudio/LICENSE.txt](AnimeStudio/LICENSE.txt)
   Upstream: <https://github.com/Escartem/AnimeStudio> · <https://github.com/Perfare/AssetStudio>
-- **AnimeStudio.ACL.DB.dll** / **AnimeStudio.ACL.SR.dll** /
+- **AS-GLC reference** (provided `reference/AS-GLC`, AssetStudio/MIT). The GuiLongChao
+  12-byte header record, control-byte rotation shape and linked-LZ4/zero-window facts were
+  derived from this fork and independently reimplemented; no file is copied verbatim.
+- **AnimeStudio.ACL.DB.dll** / **AnimeStudio.ACL.SR.dll** / **AnimeStudio.ACL.MHY.dll** /
   **AnimeStudio.ACL.ZZZV2.dll** — MIT; see the ACL entries above.
   `AnimeStudio.ACL.DB.dll` is the database/tracks decoder,
-  `AnimeStudio.ACL.SR.dll` is the HSR uniformly-sampled ACL 1.x path, and
-  `AnimeStudio.ACL.ZZZV2.dll` is the split transform/scalar decoder used by the
-  ZZZ plugin; all run in isolated single-request worker processes.
+  `AnimeStudio.ACL.SR.dll` is the HSR uniformly-sampled ACL 1.x path,
+  `AnimeStudio.ACL.MHY.dll` is the legacy uniformly-sampled clip decoder used by the
+  Honkai Impact 3rd plugin, and `AnimeStudio.ACL.ZZZV2.dll` is the split
+  transform/scalar decoder used by the ZZZ plugin; all run in isolated single-request
+  worker processes.
   Licenses: [acl/LICENSE-ACL.txt](acl/LICENSE-ACL.txt),
   [acl/LICENSE-RTM.txt](acl/LICENSE-RTM.txt),
   [acl/LICENSE-AnimeStudio-ACL.txt](acl/LICENSE-AnimeStudio-ACL.txt)
@@ -59,6 +67,8 @@ in its NuGet package metadata; the links below point to the original license.
 - **Microsoft.Web.WebView2** 1.0.4314.35 — Microsoft package terms; the runtime uses
   the installed Microsoft Edge WebView2 runtime —
   <https://learn.microsoft.com/microsoft-edge/webview2/>
+- **Microsoft.Data.Sqlite** 10.0.0 - MIT - Map snapshot database - <https://github.com/dotnet/efcore>
+- **SQLitePCLRaw.bundle_e_sqlite3** 3.0.5 - Apache-2.0; bundles SQLite (public domain) - <https://github.com/ericsink/SQLitePCL.raw> - <https://www.sqlite.org/copyright.html>
 - **System.Reflection.MetadataLoadContext** 10.0.15, **Microsoft.Bcl.Memory** 10.0.15,
   **System.Collections.Immutable** 9.0.0, **System.Reflection.Metadata** 9.0.0 —
   MIT (.NET) — <https://github.com/dotnet/runtime>
@@ -81,7 +91,7 @@ PATH probing, or borrowing from a game installation is used.
   Upstream: <https://github.com/Escartem/AnimeStudio> (commit `992274f94307a69c7ad89cc00ec3f4de8b84abcc`)
 - **AnimeStudio.FBXNative.dll** — AnimeStudio wrapper MIT; FBX SDK 2020.3.7 is subject
   to Autodesk terms. See [FBX/README.md](FBX/README.md).
-- **AnimeStudio.ACL.DB.dll** / **AnimeStudio.ACL.SR.dll** /
+- **AnimeStudio.ACL.DB.dll** / **AnimeStudio.ACL.SR.dll** / **AnimeStudio.ACL.MHY.dll** /
   **AnimeStudio.ACL.ZZZV2.dll** — MIT; see the ACL entries above.
 - **libwinpthread-1.dll** — MinGW-w64 runtime (WinPthreads), permissive
   runtime license/exception. Needed only by the MinGW-built

@@ -15,6 +15,8 @@ public static class AnimatorControllerLayoutHints
     public const string HasTransitionAutoOffset = "animatorController.hasTransitionAutoOffset";
     /// <summary>A UInt32 <c>m_TypeID</c> is serialized in each value constant on a 5.5+ stream.</summary>
     public const string HasValueConstantTypeId = "animatorController.hasValueConstantTypeId";
+    /// <summary>Preserve bytes after the clip table as an opaque, uninterpreted trailer.</summary>
+    public const string PreserveOpaqueTail = "animatorController.preserveOpaqueTail";
 }
 
 /// <summary>Explicit layout override for inspection/tests; null retains TypeTree/plugin/standard facts.</summary>

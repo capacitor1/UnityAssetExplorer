@@ -6,18 +6,35 @@ streaming random-access core, per-asset vertical slices, and compile-time game p
 
 ## Features
 
-- Open standalone SerializedFiles, UnityFS AssetBundles, folders, and supported private
+- Open standalone SerializedFiles, UnityFS AssetBundles, folders, gzip-compressed WebGL
+  `.data` files (UnityWebData) and supported private
   containers such as Genshin `blk`/`mhy0`, Zenless Zone Zero `mhy0/mhy1` (`mhynewec`),
-  Honkai: Star Rail `ENCR` `.block`, Arknights: Endfield VFS `.chk`, and Azure Promilia
-  UnityCN bundles.
+  Honkai: Star Rail `ENCR` `.block` (live and CBT2), Arknights: Endfield VFS `.chk`,
+  Azure Promilia UnityCN bundles, GuiLongChao `.dab` units (private record and linked LZ4
+  blocks), generic Unity (CN) bundles with a selected UnityCN key, and UnityFS bundles whose
+  signature is preceded by a private prefix (the **Unity (FS Fake Header)** plugin scans for the
+  first `UnityFS`). Arknights bundles use a private data-block LZ4 variant selected by its own
+  plugin, and Honkai Impact 3rd files are concatenations of XORShift128-encrypted UnityFS units.
 - Browse assets with search, type filters and a virtualized scene hierarchy.
+- Build offline **Maps** with the separate `UnityAssetExplorer.Map.exe`: SQLite snapshots store
+  plugin identity, source/asset SHA-256 hashes, object locators, containers and an object-level
+  reference graph. Maps can be browsed without game files; with the game files present, only the
+  selected container units are opened for export.
 - Preview textures, sprites, text, fonts, audio, video, 3D models and MonoScript source.
-- Texture decoding includes BC1–BC7/BC6H, uncompressed formats, DXT Crunch, ETC1/ETC2/EAC,
-  ASTC (including HDR), PVRTC, ATC and YUY2; optional `Preserve HDR` writes Radiance `.hdr`.
-- Export as PNG, atlas sprites, FSB/WAV audio, TTF/OTF fonts, original video, OBJ meshes,
+  Audio stored in ISOBMFF (WebGL AAC) plays through the same WebView2 media viewer as video.
+- Texture decoding includes BC1–BC7/BC6H, uncompressed formats, DXT Crunch, ETC1/ETC2/EAC
+  (including 3DS ETC aliases), ASTC (including HDR), PVRTC, ATC and YUY2; optional
+  `Preserve HDR` writes Radiance `.hdr`.
+- Export as PNG, atlas sprites, encoded audio named after its real container (FSB/MP4/WAV/Ogg/
+  MP3) or decoded WAV, TTF/OTF fonts, original video, OBJ meshes,
   JSON materials/MonoBehaviours, reconstructed MonoScript C# from standard managed assemblies,
-  ShaderLab, GLB/FBX models, Unity ANIM clips and raw data.
-- Export modes: `Export`, `Raw` and `Dump`; type-based or container-based layout.
+  ShaderLab, GLB/FBX models, Unity ANIM clips and raw data. WAV conversion covers PCM
+  8/16/24/32/float, Vorbis, IMA/GC/F ADPCM and FSB MPEG; other codecs remain available
+  through the original-payload audio export. A RayTracing shader program without a serialized
+  platform is preserved as opaque Base64 comments.
+- Export modes: `Export`, `Raw` and `Dump`; grouping by type name, container path,
+  source file name, or flat (no subfolders). Every grouping mode uses the same deterministic
+  SHA-256 duplicate detection and ` (n)` collision naming during parallel export.
 - Game-specific behaviour is implemented as compile-time plugins: containers, asset types,
   layout hints, exporters and previews. The parser core contains no game-name branches or
   `GameType` switches.
@@ -33,7 +50,8 @@ streaming random-access core, per-asset vertical slices, and compile-time game p
 
 - Windows 10 or later (x64).
 - [.NET 10 SDK](https://dotnet.microsoft.com/) to build from source.
-- Microsoft Edge WebView2 Runtime for video preview (normally included with Windows 10/11).
+- Microsoft Edge WebView2 Runtime for video and ISOBMFF-audio preview (normally included with
+  Windows 10/11).
 
 ## Build and run
 
@@ -56,6 +74,8 @@ Use `-NoZip` or `-Version <version>` when needed. The script performs no tests; 
 and testing are separate operations.
 Build and publish automatically include the ACL console host and its manifests next to the
 main executable. Both hosts share the existing dependencies; keep these files together.
+The release also contains `UnityAssetExplorer.Map.exe` and its SQLite runtime; the main app
+launches it from the **Map** menu and does not embed map logic.
 
 ## Usage
 
@@ -63,7 +83,24 @@ main executable. Both hosts share the existing dependencies; keep these files to
    game data folder resolves dependent files and MonoScripts.
 2. Browse the **Asset List**, **Scene Hierarchy** or **Asset Classes** tabs.
 3. Select an asset to preview it, or use **Export**, **Raw** and **Dump**.
-4. Configure decoding/export behaviour under **Options**.
+4. Configure decoding/export behaviour under **Options**. For generic UnityCN bundles, choose
+   **Options → Select Game → Unity (CN)** and then pick a key under
+   **Options → Select UnityCN Key** (or let the automatic prompt open it when loading without a key).
+   Select **Unity (FS Fake Header)** for UnityFS bundles that carry a private prefix before the
+   signature. Gzip-compressed WebGL `.data` files (UnityWebData) need no special profile.
+5. Use **Map → Build Map...** to create an offline `.uaemap`, or **Map → Open Map...** to browse
+   an existing snapshot. The Map program can also be launched directly with
+   `UnityAssetExplorer.Map.exe --open [map]` or
+   `UnityAssetExplorer.Map.exe --build <root> <map> --plugin <id> [--cnkey <guid>]`.
+
+Export grouping can place files under a Unity type folder, the AssetBundle container directory,
+the root input file name (`root/settingsui.bundle/asset.png`), or directly under the export root
+with no subfolders.
+
+Some games obfuscate the Unity version stored in SerializedFiles. Use
+**Options → Custom Unity Version...** to view the versions already loaded and set a version for
+the next load. It is session-only and never written to `settings.json`. If the selected game
+plugin requires an exact version, the window shows that value read-only.
 
 Asset List shows supported asset types by default. Enable
 `Options → Show unsupported asset types` to show every serialized object; the
@@ -119,6 +156,14 @@ Text-only previews do not draw this overlay.
 ## Settings and data
 
 - Settings: `<application directory>/storage/settings.json`.
+- **Custom Unity Version** is session-only and is not stored in settings; it applies on the next
+  load and is cleared whenever a different Game Plugin is selected. A game plugin's fixed version
+  always wins and locks the editor.
+- UnityCN keys: `<application directory>/storage/cnkeys.json`, an array of
+  `{id, name, key}`. `id` is an internal lowercase GUID. The selected GUID is stored in
+  settings; the all-zero GUID means none, and non-GUID values are invalid settings. Add, edit
+  or remove keys from **Options → Select UnityCN Key**; changes are written when you press OK.
+  Publishing copies the repository seed list so the shipped app starts with the bundled keys.
 - A Managed assembly directory selected in Options is session-only and is not persisted.
   It is used read-only for MonoBehaviour layouts and MonoScript source reconstruction.
 - MonoScript source is decompiled from standard managed IL; IL2CPP or protected builds have
@@ -136,10 +181,11 @@ reported as errors.
 src/UnityAssetExplorer.Core/
   IO/            random-access source, slices, VFS/temp cache, stream utilities
   Diagnostics/   diagnostics and traces (no custom error-code layer)
-  Formats/       standard Unity containers, SerializedFile and TypeTree
+  Formats/       standard Unity containers (UnityFS/GZIP/UnityWebData), SerializedFile and TypeTree
   Plugins/       IAssetTypePlugin registry, dispatch and AssetExtensionBag
-  Games/         logical game plugins (Standard, Genshin, Honkai: Star Rail, Arknights: Endfield,
-                 Zenless Zone Zero, Azure Promilia)
+  Games/         logical game plugins (Standard, Unity (FS Fake Header), Unity CN, Genshin,
+                 Honkai: Star Rail, Honkai: Star Rail CBT2, Honkai Impact 3rd,
+                 Arknights: Endfield, Arknights, Zenless Zone Zero, Azure Promilia, GuiLongChao)
   Assets/        per-type vertical slices and default Unity readers
   Export/        export orchestration, naming and path policy
   Preview/       UI-independent preview documents

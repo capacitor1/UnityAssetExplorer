@@ -39,26 +39,34 @@ public static class AnimationClipView
             entry.File.TargetPlatform,
             entry.HasTypeTree ? entry.HasTypeField("isIntCurve") : version.AtLeast(2022, 1),
             entry.HasTypeTree ? entry.HasTypeField("isSerializeReferenceCurve") : version.AtLeast(6000, 5),
-            entry.HasTypeTree ? entry.HasTypeField("metaData") : version.AtLeast(6000, 5), hints,
-            entry.File.ResolveExternal, cancellationToken);
+            entry.HasTypeTree ? entry.HasTypeField("metaData") : version.AtLeast(6000, 5),
+            entry.HasTypeTree
+                ? entry.HasTypeField("m_QuantizedClip")
+                : hints.GetBool(AnimationClipLayoutHints.HasQuantizedClip),
+            entry.HasTypeTree
+                ? entry.HasTypeField("m_PredictClip")
+                : hints.GetBool(AnimationClipLayoutHints.HasPredictClip),
+            hints, entry.File.ResolveExternal, cancellationToken);
     }
 
     internal static AnimationClipData ReadObject(
         IRandomAccessSource source, UnityVersion version, uint fileVersion, ByteOrder order,
         int targetPlatform = 19, CancellationToken cancellationToken = default)
         => ReadObjectCore(source, version, fileVersion, order, targetPlatform,
-            version.AtLeast(2022, 1), version.AtLeast(6000, 5), version.AtLeast(6000, 5),
+            version.AtLeast(2022, 1), version.AtLeast(6000, 5), version.AtLeast(6000, 5), false, false,
             AssetHints.Empty, null, cancellationToken);
 
     internal static AnimationClipData ReadObject(
         IRandomAccessSource source, UnityVersion version, uint fileVersion, ByteOrder order, AssetHints hints,
         int targetPlatform = 19, CancellationToken cancellationToken = default)
         => ReadObjectCore(source, version, fileVersion, order, targetPlatform,
-            version.AtLeast(2022, 1), version.AtLeast(6000, 5), version.AtLeast(6000, 5), hints, null, cancellationToken);
+            version.AtLeast(2022, 1), version.AtLeast(6000, 5), version.AtLeast(6000, 5), false, false,
+            hints, null, cancellationToken);
 
     private static AnimationClipData ReadObjectCore(
         IRandomAccessSource source, UnityVersion version, uint fileVersion, ByteOrder order,
         int targetPlatform, bool hasIntCurve, bool hasSerializeReferenceCurve, bool hasBindingMetadata,
+        bool hasQuantizedClip, bool hasPredictClip,
         AssetHints hints, Func<string, IRandomAccessSource?>? resolveExternal, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -116,12 +124,15 @@ public static class AnimationClipView
             }
             if (relativeMuscle) muscle = RelativeAnimationMuscleReader.Read(cursor, muscleMarker.Value, cancellationToken);
             else if (!noMuscle) muscle = AnimationMuscleReader.Read(cursor, source, version,
+                hasQuantizedClip,
+                hasPredictClip,
                 hints.GetBool(AnimationClipLayoutHints.HasInlineAclClip),
                 hints.GetBool(AnimationClipLayoutHints.HasAlternateDenseBuffer),
                 hints.GetBool(AnimationClipLayoutHints.HasDenseEncodedClip),
                 hints.GetBool(AnimationClipLayoutHints.HasShortIndexArray),
                 hints.GetBool(AnimationClipLayoutHints.HasSplitTransformScalarAcl),
-                hints.GetBool(AnimationClipLayoutHints.HasReducedDeltaValue), cancellationToken);
+                hints.GetBool(AnimationClipLayoutHints.HasReducedDeltaValue),
+                hints.GetBool(AnimationClipLayoutHints.HasMhyInlineAclClip), cancellationToken);
         }
         var bindings = new List<AnimationClipBinding>();
         PPtr[] mapping = [];
@@ -272,7 +283,7 @@ public static class AnimationClipView
             Bindings = bindings.AsReadOnly(), PPtrCurveMapping = mapping, Muscle = muscle, Events = events,
             HasGenericRootTransform = genericRoot, HasMotionFloatCurves = motionFloat,
             MuscleSizeMarker = muscleMarker, StreamData = stream, OpaqueTrailer = opaque,
-            InlineEncodedTail = inlineTail,
+            InlineEncodedTail = inlineTail, QuantizedClip = muscle?.QuantizedClip,
             OriginalSource = source, Version = version, SerializedBytesConsumed = cursor.Position,
         };
     }

@@ -25,6 +25,7 @@ public sealed class AssetFile
 
     internal AssetFile(
         string displayPath,
+        string sourcePath,
         string? containerPath,
         SerializedFileIndex index,
         IAssetContainer? bundle,
@@ -34,12 +35,16 @@ public sealed class AssetFile
         IAssetHintProvider? hintProvider = null,
         IReadOnlyList<IAssetPreviewProvider>? previews = null,
         AssetTypePluginRegistry? typePlugins = null,
-        TextureDecodingOptions? textureDecoding = null)
+        TextureDecodingOptions? textureDecoding = null,
+        AssetLocator? locator = null)
     {
         DisplayPath = displayPath;
+        SourcePath = sourcePath;
+        SourceFileName = FileNameOf(sourcePath);
         ContainerPath = containerPath;
         Index = index;
         Bundle = bundle;
+        Locator = locator;
         _externalResolver = externalResolver;
         Hints = hints ?? AssetHints.Empty;
         Exporters = exporters ?? [];
@@ -52,8 +57,20 @@ public sealed class AssetFile
     /// <summary>Path as the user opened it, or <c>container:node</c> for bundle nodes.</summary>
     public string DisplayPath { get; }
 
+    /// <summary>The root input file this SerializedFile was expanded from.</summary>
+    public string SourcePath { get; }
+
+    /// <summary>Leaf name (with extension) of <see cref="SourcePath"/>; used by source grouping.</summary>
+    public string SourceFileName { get; }
+
     /// <summary>Node path inside a bundle, or <see langword="null"/> for a loose file.</summary>
     public string? ContainerPath { get; }
+
+    /// <summary>
+    /// Physical source range and node identity used by map-backed selective loading. Null for
+    /// directly constructed test files that never passed through the session loader.
+    /// </summary>
+    public AssetLocator? Locator { get; }
 
     public SerializedFileIndex Index { get; }
 
@@ -138,4 +155,10 @@ public sealed class AssetFile
     }
 
     public override string ToString() => DisplayPath;
+
+    private static string FileNameOf(string path)
+    {
+        var index = path.AsSpan().LastIndexOfAny('/', '\\');
+        return index < 0 ? path : path[(index + 1)..];
+    }
 }

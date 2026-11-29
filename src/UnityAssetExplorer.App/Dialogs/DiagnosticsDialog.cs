@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using UnityAssetExplorer.App.Ui;
 using UnityAssetExplorer.Core.Diagnostics;
 
 namespace UnityAssetExplorer.App.Dialogs;
@@ -25,6 +26,7 @@ internal sealed class DiagnosticsDialog : Form
         ArgumentNullException.ThrowIfNull(diagnostics);
         _diagnostics = [.. diagnostics];
         _trace = trace is null ? [] : [.. trace];
+        Icon = AppIcon.Value;
         Text = "Diagnostics";
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(1120, 600);

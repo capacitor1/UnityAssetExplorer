@@ -99,6 +99,23 @@ public sealed record AnimationClipSettings
     public bool Mirror { get; init; }
 }
 
+/// <summary>
+/// A serialized <c>QuantizedClip</c>: frame/curve counts, sampling window and the retained quantized
+/// payload. The payload's per-curve packing is not decoded; ordinary streamed/dense/constant blocks
+/// remain the decoded source when they carry the clip's curves.
+/// </summary>
+public sealed record QuantizedClipData(
+    uint FrameCount, uint CurveCount, float SampleRate, float BeginTime,
+    uint NumStatic, uint NumDynamic, IRandomAccessSource Data)
+{
+    /// <summary>The clip has quantized samples but no decoded source for its bindings.</summary>
+    public bool HasSamples => FrameCount > 0 && Data.Length > 0;
+
+    public static NotSupportedException DecoderUnavailable()
+        => new("AnimationClip quantized clip samples are not decoded. " +
+               "The complete quantized payload and clip bindings are retained; no empty or raw ANIM is produced.");
+}
+
 /// <summary>Only raw clip blocks are sliced; decoding is a separate, explicitly requested operation.</summary>
 public sealed record AnimationMuscleData(
     IRandomAccessSource Streamed, long StreamedCurveCount,
@@ -112,6 +129,9 @@ public sealed record AnimationMuscleData(
 
     /// <summary>Raw compressed transform/root/float tracks that follow the binding table.</summary>
     public AnimationAclCompressedBuffer? AclCompressedBuffer { get; init; }
+
+    /// <summary>A serialized quantized clip representation; never decoded here.</summary>
+    public QuantizedClipData? QuantizedClip { get; init; }
 
     /// <summary>The serialized alternate dense value width in bits; zero means no packed alternate buffer.</summary>
     public int AlternateDenseType { get; init; }
@@ -147,13 +167,18 @@ public sealed class AnimationClipData
     /// <summary>The original size/encoding marker; a standard runtime size must never be used as a serialized bound.</summary>
     public uint? MuscleSizeMarker { get; init; }
     public AnimationClipStreamingData? StreamData { get; init; }
+    /// <summary>A serialized quantized clip representation; retained but not decoded.</summary>
+    public QuantizedClipData? QuantizedClip { get; init; }
     /// <summary>Encoded animation data requires a decoder; external bulk is never silently ignored as an empty Clip.</summary>
     public bool HasEncodedAnimation => Muscle?.Acl?.HasEncodedData == true ||
-        Muscle?.AclCompressedBuffer?.HasEncodedTracks == true || StreamData is { Size: > 0 };
+        Muscle?.AclCompressedBuffer?.HasEncodedTracks == true || StreamData is { Size: > 0 } ||
+        Muscle is { QuantizedClip: { HasSamples: true } } quantizedMuscle &&
+        quantizedMuscle.StreamedCurveCount == 0 && quantizedMuscle.DenseCurveCount == 0 &&
+        quantizedMuscle.ConstantSamples.Length == 0;
     /// <summary>Explicitly declared, uninterpreted trailer bytes; borrowed, complete and not an ANIM curve.</summary>
     public IRandomAccessSource? OpaqueTrailer { get; init; }
     public bool HasPreservedSerializedMetadata => OpaqueTrailer is not null || Muscle?.RelativeLayout is not null ||
-        InlineEncodedTail is not null;
+        InlineEncodedTail is not null || Muscle?.QuantizedClip is { HasSamples: true };
     public AnimationClipSettings Settings => Muscle?.Settings ?? new() { StopTime = Duration };
     /// <summary>Plugin-owned private fields; Core consumers never inspect this bag.</summary>
     public AssetExtensionBag Extensions { get; } = new();

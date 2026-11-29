@@ -7,7 +7,8 @@ public sealed partial class AnimatorControllerView
 {
     private readonly record struct ControllerLayout(bool EvaluateTransitionsOnStart, bool StateEvaluateTransitionsOnStart,
         int EntityStride, bool BehaviourDescription, bool Behaviours, bool MultiThreaded, bool BlendTreeTriangles,
-        bool TailTrailer, bool TransitionAutoOffset = false, bool ValueConstantTypeId = false);
+        bool TailTrailer, bool TransitionAutoOffset = false, bool ValueConstantTypeId = false,
+        bool PreserveOpaqueTail = false);
 
     private static ControllerLayout LayoutFor(UnityVersion version)
         => new(version.AtLeast(6000, 5), version.AtLeast(6000, 5), version.AtLeast(6000, 5) ? 8 : version.AtLeast(6000, 2) ? 4 : 0,
@@ -27,6 +28,7 @@ public sealed partial class AnimatorControllerView
                 TailTrailer = entry.Hints.GetBool(AnimatorControllerLayoutHints.HasTailTrailer),
                 TransitionAutoOffset = entry.Hints.GetBool(AnimatorControllerLayoutHints.HasTransitionAutoOffset),
                 ValueConstantTypeId = entry.Hints.GetBool(AnimatorControllerLayoutHints.HasValueConstantTypeId),
+                PreserveOpaqueTail = entry.Hints.GetBool(AnimatorControllerLayoutHints.PreserveOpaqueTail),
             };
         }
         var entityStride = 0;

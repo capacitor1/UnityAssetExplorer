@@ -5,18 +5,31 @@ using UnityAssetExplorer.Core.Plugins;
 
 namespace UnityAssetExplorer.Core.Games.Hsr.Plugins;
 
-/// <summary>Owns the HSR Animator layout; the stock fields and private motion mode stay typed.</summary>
+/// <summary>Owns the HSR-family Animator layout; the stock fields and private motion mode stay typed.</summary>
 internal sealed class HsrAnimatorPlugin : IAssetTypePlugin
 {
-    private static readonly AssetHints Layout = new(new Dictionary<string, bool>
-    {
-        [AnimatorLayoutHints.HasMotionSkeletonMode] = true,
-        // Local HSR Animators carry 16 unparsed bytes after the stock fields. They are
-        // preserved as an explicitly declared opaque tail instead of being silently dropped.
-        [AnimatorLayoutHints.HasOpaqueTail] = true,
-    });
+    private readonly AssetHints _layout;
+    private readonly string _name;
 
-    public string Name => "hoyo.hsr.animator";
+    /// <summary>Live HSR: the motion mode is followed by 16 unparsed bytes in every local sample.</summary>
+    public HsrAnimatorPlugin()
+        : this("hoyo.hsr.animator", hasOpaqueTail: true)
+    {
+    }
+
+    /// <summary>CBT2 shares the motion mode but has no declared opaque tail after the stock fields.</summary>
+    public HsrAnimatorPlugin(string name, bool hasOpaqueTail)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        _name = name;
+        _layout = new AssetHints(new Dictionary<string, bool>
+        {
+            [AnimatorLayoutHints.HasMotionSkeletonMode] = true,
+            [AnimatorLayoutHints.HasOpaqueTail] = hasOpaqueTail,
+        });
+    }
+
+    public string Name => _name;
     public int Priority => 100;
 
     /// <summary>Only Animator objects; lets this plugin share priority 100 with the AnimationClip plugin.</summary>
@@ -31,7 +44,7 @@ internal sealed class HsrAnimatorPlugin : IAssetTypePlugin
 
     public object Read(AssetReadContext context)
     {
-        var animator = AnimatorView.ReadStandard(context.Entry, Layout, context.CancellationToken);
+        var animator = AnimatorView.ReadStandard(context.Entry, _layout, context.CancellationToken);
         animator.Extensions["m_MotionSkeletonMode"] = animator.MotionSkeletonMode;
         if (animator.OpaqueTail is { } tail) animator.Extensions["m_AnimatorTail"] = tail;
         return animator;

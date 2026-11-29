@@ -110,6 +110,8 @@ public sealed class UnityFsBundle : IAssetContainer
         IRandomAccessSource input,
         TempCache cache,
         DiagnosticBag diagnostics,
+        UnityCnKey? unityCn = null,
+        IBundlePrivateBlockCodec? privateBlocks = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -135,6 +137,28 @@ public sealed class UnityFsBundle : IAssetContainer
         var compressedBlocksInfoSize = cursor.ReadUInt32();
         var uncompressedBlocksInfoSize = cursor.ReadUInt32();
         var flags = (BundleArchiveFlags)cursor.ReadUInt32();
+
+        // The UnityCN record sits between the header and the version-7 alignment. Its presence and
+        // flag variant are derived from the archive flags plus the Unity revision (older builds
+        // reuse the padding bit); the key and accepted signatures come from the game plugin.
+        UnityCnCipher? cipher = null;
+        var legacyUnityCn = false;
+        if (unityCn is not null)
+        {
+            var state = UnityCnCipher.ResolveArchiveState(unityRevision, flags);
+            legacyUnityCn = state.LegacyEncryptionFlag;
+            if (state.HasRecord)
+            {
+                cipher = ReadUnityCnRecord(input, cursor, unityCn);
+            }
+            else if (state.TryRecord && TryReadUnityCnRecord(input, cursor, unityCn, out var tentative))
+            {
+                cipher = tentative;
+                // A recognized 0x200 record is an old UnityCN archive; that bit is encryption,
+                // not blocks-info padding.
+                legacyUnityCn = true;
+            }
+        }
 
         if (version >= 7)
         {
@@ -163,9 +187,10 @@ public sealed class UnityFsBundle : IAssetContainer
         }
 
         var infoCompression = UnityFsHeader.ToCompression((uint)flags & (uint)BundleArchiveFlags.CompressionTypeMask);
+        // Blocks-info keeps the archive compression code; private block codecs own data blocks only.
         var infoSource = Materialize(input.Slice(blocksInfoOffset, compressedBlocksInfoSize),
             [new BundleBlock(uncompressedBlocksInfoSize, compressedBlocksInfoSize,
-                (BundleBlockFlags)infoCompression)], cache, cancellationToken);
+                (BundleBlockFlags)infoCompression)], cache, null, null, cancellationToken);
         BundleBlock[] blocks;
         BundleNode[] nodes;
         try
@@ -180,7 +205,7 @@ public sealed class UnityFsBundle : IAssetContainer
         var dataOffset = (flags & BundleArchiveFlags.BlocksInfoAtTheEnd) != 0
             ? headerEnd
             : blocksInfoOffset + compressedBlocksInfoSize;
-        if ((flags & BundleArchiveFlags.BlockInfoNeedPaddingAtStart) != 0)
+        if (!legacyUnityCn && (flags & BundleArchiveFlags.BlockInfoNeedPaddingAtStart) != 0)
         {
             dataOffset = checked((dataOffset + 15) & ~15L);
         }
@@ -196,7 +221,8 @@ public sealed class UnityFsBundle : IAssetContainer
         SourceGuard.ValidateRange(dataOffset, compressedTotal, dataEnd);
         foreach (var node in nodes) SourceGuard.ValidateRange(node.Offset, node.Size, uncompressedTotal);
 
-        var source = Materialize(input.Slice(dataOffset, compressedTotal), blocks, cache, cancellationToken);
+        var source = Materialize(input.Slice(dataOffset, compressedTotal), blocks, cache, cipher,
+            privateBlocks, cancellationToken);
         try
         {
             return new UnityFsBundle(
@@ -243,10 +269,60 @@ public sealed class UnityFsBundle : IAssetContainer
         return (blocks, nodes);
     }
 
+    private static UnityCnCipher ReadUnityCnRecord(IRandomAccessSource input, SourceCursor cursor, UnityCnKey unityCn)
+    {
+        // u32 + info(16)+infoKey(16) + 1 + signature(16)+signatureKey(16) + 1
+        const int recordBytes = 0x46;
+        if (cursor.Position < 0 || input.Length - cursor.Position < recordBytes)
+        {
+            throw new InvalidDataException("UnityCN record is outside the bundle.");
+        }
+
+        var record = new byte[recordBytes];
+        using (var slice = input.Slice(cursor.Position, recordBytes))
+        {
+            slice.ReadExactly(0, record);
+        }
+
+        var position = 0;
+        var cipher = UnityCnCipher.Read(record, ref position, unityCn.Key.Span, unityCn.Signatures);
+        cursor.Position += position;
+        return cipher;
+    }
+
+    private static bool TryReadUnityCnRecord(IRandomAccessSource input, SourceCursor cursor, UnityCnKey unityCn,
+        out UnityCnCipher? cipher)
+    {
+        // u32 + info(16)+infoKey(16) + 1 + signature(16)+signatureKey(16) + 1
+        const int recordBytes = 0x46;
+        if (cursor.Position < 0 || input.Length - cursor.Position < recordBytes)
+        {
+            cipher = null;
+            return false;
+        }
+
+        var record = new byte[recordBytes];
+        using (var slice = input.Slice(cursor.Position, recordBytes))
+        {
+            slice.ReadExactly(0, record);
+        }
+
+        var position = 0;
+        if (!UnityCnCipher.TryRead(record, ref position, unityCn.Key.Span, unityCn.Signatures, out cipher))
+        {
+            return false;
+        }
+
+        cursor.Position += position;
+        return true;
+    }
+
     private static IRandomAccessSource Materialize(
         IRandomAccessSource input,
         BundleBlock[] blocks,
         TempCache cache,
+        UnityCnCipher? cipher,
+        IBundlePrivateBlockCodec? privateBlocks,
         CancellationToken cancellationToken)
     {
         long total = 0;
@@ -260,7 +336,7 @@ public sealed class UnityFsBundle : IAssetContainer
         {
             using (var output = cache.CreateWriteStream(cacheKey, expectedLength: total, cancellationToken: cancellationToken))
             {
-                WriteBlocks(input, blocks, output, cancellationToken);
+                WriteBlocks(input, blocks, output, cipher, privateBlocks, cancellationToken);
                 output.Flush();
             }
 
@@ -277,6 +353,8 @@ public sealed class UnityFsBundle : IAssetContainer
         IRandomAccessSource input,
         BundleBlock[] blocks,
         Stream output,
+        UnityCnCipher? cipher,
+        IBundlePrivateBlockCodec? privateBlocks,
         CancellationToken cancellationToken)
     {
         // Buffered decode is the fast path for blocks that fit a CLR array. Larger blocks stream
@@ -288,11 +366,29 @@ public sealed class UnityFsBundle : IAssetContainer
         foreach (var block in blocks)
         {
             if (block.CompressedSize > Array.MaxLength) continue;
-            maxCompressed = Math.Max(maxCompressed, block.CompressedSize);
-            if ((block.Compression is BundleCompression.Lz4 or BundleCompression.Lz4Hc) &&
-                block.UncompressedSize <= Array.MaxLength)
+            var code = (uint)block.Flags & (uint)BundleBlockFlags.CompressionTypeMask;
+            if (privateBlocks is not null && privateBlocks.Owns(code)) continue;
+            switch (block.Compression)
             {
-                maxLz4 = Math.Max(maxLz4, block.UncompressedSize);
+                case BundleCompression.Lz4:
+                case BundleCompression.Lz4Hc:
+                    if (block.UncompressedSize <= Array.MaxLength)
+                    {
+                        maxLz4 = Math.Max(maxLz4, block.UncompressedSize);
+                    }
+
+                    if (cipher is not null &&
+                        (block.Flags & (BundleBlockFlags)UnityCnCipher.BlockEncryptedBit) != 0)
+                    {
+                        maxCompressed = Math.Max(maxCompressed, block.CompressedSize);
+                    }
+
+                    break;
+
+                case BundleCompression.Lzma:
+                case BundleCompression.Zstd:
+                    maxCompressed = Math.Max(maxCompressed, block.CompressedSize);
+                    break;
             }
         }
 
@@ -300,8 +396,9 @@ public sealed class UnityFsBundle : IAssetContainer
         var compressedBuffer = maxCompressed > 0 ? new byte[maxCompressed] : null;
         long position = 0;
 
-        foreach (var block in blocks)
+        for (var index = 0; index < blocks.Length; index++)
         {
+            var block = blocks[index];
             cancellationToken.ThrowIfCancellationRequested();
             using var compressed = input.Slice(position, block.CompressedSize);
             position = checked(position + block.CompressedSize);
@@ -316,11 +413,45 @@ public sealed class UnityFsBundle : IAssetContainer
                 continue;
             }
 
+            var compressionCode = (uint)block.Flags & (uint)BundleBlockFlags.CompressionTypeMask;
+            if (privateBlocks is not null && privateBlocks.Owns(compressionCode))
+            {
+                // Codes 4/5 collide with LZHAM/Zstd, so the selected plugin decides their meaning.
+                privateBlocks.Decode(compressionCode, compressed, output, block.UncompressedSize,
+                    cancellationToken);
+                continue;
+            }
+
             switch (block.Compression)
             {
                 case BundleCompression.Lz4:
                 case BundleCompression.Lz4Hc:
-                    if (compressedBuffer is not null && lz4Buffer is not null &&
+                    if (cipher is not null &&
+                        (block.Flags & (BundleBlockFlags)UnityCnCipher.BlockEncryptedBit) != 0)
+                    {
+                        if (compressedBuffer is not null && lz4Buffer is not null &&
+                            block.CompressedSize <= compressedBuffer.Length &&
+                            block.UncompressedSize <= lz4Buffer.Length)
+                        {
+                            var inputSpan = compressedBuffer.AsSpan(0, (int)block.CompressedSize);
+                            compressed.ReadExactly(0, inputSpan);
+                            cipher.DecryptBlock(inputSpan, index);
+                            var outputSpan = lz4Buffer.AsSpan(0, (int)block.UncompressedSize);
+                            var written = Lz4BlockDecoder.Decompress(inputSpan, outputSpan);
+                            if (written != block.UncompressedSize)
+                            {
+                                throw new InvalidDataException(
+                                    $"LZ4 block wrote {written} bytes, expected {block.UncompressedSize}.");
+                            }
+
+                            output.Write(outputSpan);
+                        }
+                        else
+                        {
+                            WriteDecryptedLz4Block(compressed, block, index, cipher, output);
+                        }
+                    }
+                    else if (compressedBuffer is not null && lz4Buffer is not null &&
                         block.CompressedSize <= compressedBuffer.Length &&
                         block.UncompressedSize <= lz4Buffer.Length)
                     {
@@ -379,6 +510,36 @@ public sealed class UnityFsBundle : IAssetContainer
             }
         }
     }
+
+    /// <summary>
+    /// UnityCN decrypts in place before LZ4, so the block must be resident. The only refusal here
+    /// is the CLR array limit, which is a real runtime boundary rather than a data quota.
+    /// </summary>
+    private static void WriteDecryptedLz4Block(IRandomAccessSource compressed, BundleBlock block, int index,
+        UnityCnCipher cipher, Stream output)
+    {
+        if (block.CompressedSize > Array.MaxLength || block.UncompressedSize > Array.MaxLength)
+        {
+            throw new SystemCapacityException(
+                $"Bundle block {index} is {block.CompressedSize}/{block.UncompressedSize} bytes; " +
+                $"the CLR array limit is {Array.MaxLength}.");
+        }
+
+        var buffer = new byte[block.CompressedSize];
+        compressed.ReadExactly(0, buffer);
+        cipher.DecryptBlock(buffer, index);
+
+        var decoded = new byte[block.UncompressedSize];
+        var written = Lz4BlockDecoder.Decompress(buffer, decoded);
+        if (written != decoded.Length)
+        {
+            throw new InvalidDataException(
+                $"LZ4 block wrote {written} bytes, expected {decoded.Length}.");
+        }
+
+        output.Write(decoded);
+    }
+
     public void Dispose()
     {
         if (_disposed)

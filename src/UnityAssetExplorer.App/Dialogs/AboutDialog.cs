@@ -1,3 +1,5 @@
+using UnityAssetExplorer.App.Ui;
+
 namespace UnityAssetExplorer.App.Dialogs;
 
 internal sealed class AboutDialog : Form
@@ -6,6 +8,7 @@ internal sealed class AboutDialog : Form
 
     public AboutDialog()
     {
+        Icon = AppIcon.Value;
         Text = "About UnityAssetExplorer";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;

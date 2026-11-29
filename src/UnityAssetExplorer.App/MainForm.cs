@@ -1,3 +1,4 @@
+using UnityAssetExplorer.App.Dialogs;
 using UnityAssetExplorer.App.Preview;
 using UnityAssetExplorer.App.Settings;
 using UnityAssetExplorer.App.Ui;
@@ -77,6 +78,8 @@ public sealed partial class MainForm : Form
     private AssetSession? _session;
     private AssetCatalog? _catalog;
     private PreviewService? _previewService;
+    private string? _unityVersionOverride;
+    private LoadedUnityVersion[] _loadedUnityVersions = [];
     private AssetRow[] _allRows = [];
     private AssetRow[] _supportedRows = [];
     private IReadOnlyList<AssetRow> _visibleRows = [];
@@ -107,10 +110,7 @@ public sealed partial class MainForm : Form
 
     public MainForm()
     {
-        using (var iconStream = typeof(MainForm).Assembly.GetManifestResourceStream("UnityAssetExplorer.Unity.ico"))
-        {
-            if (iconStream is not null) Icon = new Icon(iconStream);
-        }
+        Icon = AppIcon.Value;
         _settings = AppSettingsStore.Load(AppSettingsStore.SettingsPath, out var configurationWarning);
         if (configurationWarning is not null)
             _hostDiagnostics.Warning(configurationWarning, AppSettingsStore.SettingsPath);

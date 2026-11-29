@@ -23,8 +23,10 @@ public static class CompressedTextureDecoders
         TextureFormat.BC7 or
         TextureFormat.PVRTC_RGB2 or TextureFormat.PVRTC_RGBA2 or
         TextureFormat.PVRTC_RGB4 or TextureFormat.PVRTC_RGBA4 or
-        TextureFormat.ETC_RGB4 or TextureFormat.ETC2_RGB or TextureFormat.ETC2_RGBA1 or
-        TextureFormat.ETC2_RGBA8 or TextureFormat.EAC_R or TextureFormat.EAC_R_SIGNED or
+        TextureFormat.ETC_RGB4 or TextureFormat.ETC_RGB4_3DS or
+        TextureFormat.ETC2_RGB or TextureFormat.ETC2_RGBA1 or
+        TextureFormat.ETC2_RGBA8 or TextureFormat.ETC_RGBA8_3DS or
+        TextureFormat.EAC_R or TextureFormat.EAC_R_SIGNED or
         TextureFormat.EAC_RG or TextureFormat.EAC_RG_SIGNED or
         TextureFormat.ATC_RGB4 or TextureFormat.ATC_RGBA8 or
         TextureFormat.ASTC_4x4 or TextureFormat.ASTC_5x5 or TextureFormat.ASTC_6x6 or
@@ -197,6 +199,7 @@ public static class CompressedTextureDecoders
                 PvrtcDecoder.DecompressPVRTC<ColorRGBA<byte>, byte>(source, width, height, false, pixels);
                 break;
             case TextureFormat.ETC_RGB4:
+            case TextureFormat.ETC_RGB4_3DS:
                 EtcDecoder.DecompressETC<ColorRGBA<byte>, byte>(source, width, height, pixels);
                 break;
             case TextureFormat.ETC2_RGB:
@@ -206,6 +209,7 @@ public static class CompressedTextureDecoders
                 EtcDecoder.DecompressETC2A1<ColorRGBA<byte>, byte>(source, width, height, pixels);
                 break;
             case TextureFormat.ETC2_RGBA8:
+            case TextureFormat.ETC_RGBA8_3DS:
                 EtcDecoder.DecompressETC2A8<ColorRGBA<byte>, byte>(source, width, height, pixels);
                 break;
             case TextureFormat.EAC_R:

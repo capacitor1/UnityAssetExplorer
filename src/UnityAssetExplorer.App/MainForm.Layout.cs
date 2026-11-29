@@ -15,8 +15,8 @@ public sealed partial class MainForm
         _allTypesItem.Click += OnAllTypesClick;
         _filterTypeMenu.DropDownItems.Add(_allTypesItem);
 
-        _menu.Items.AddRange([BuildFileMenu(), BuildOptionsMenu(), BuildExportMenu(), BuildAdvancedExportMenu(), _filterTypeMenu,
-            BuildAboutMenu()]);
+        _menu.Items.AddRange([BuildFileMenu(), BuildOptionsMenu(), BuildExportMenu(), BuildAdvancedExportMenu(),
+            BuildMapMenu(), _filterTypeMenu, BuildAboutMenu()]);
         MainMenuStrip = _menu;
 
         _split = new SplitContainer
@@ -127,6 +127,10 @@ public sealed partial class MainForm
 
         var game = new ToolStripMenuItem("Select Game...");
         game.Click += OnSelectGame;
+        var unityCnKey = new ToolStripMenuItem("Select UnityCN Key");
+        unityCnKey.Click += OnSelectUnityCnKey;
+        var unityVersion = new ToolStripMenuItem("Custom Unity Version...");
+        unityVersion.Click += OnCustomUnityVersion;
         var exportOptions = new ToolStripMenuItem("Export options...");
         exportOptions.Click += OnExportOptions;
 
@@ -155,7 +159,7 @@ public sealed partial class MainForm
         var reclaim = new ToolStripMenuItem("Reclaim memory");
         reclaim.Click += OnReclaimMemory;
 
-        menu.DropDownItems.AddRange([game, new ToolStripSeparator(), exportOptions,
+        menu.DropDownItems.AddRange([game, unityCnKey, unityVersion, new ToolStripSeparator(), exportOptions,
             new ToolStripSeparator(), _previewEnabledItem, _displayInfoItem, _showAllTypesItem,
             new ToolStripSeparator(), reclaim, debug]);
         return menu;
@@ -227,6 +231,17 @@ public sealed partial class MainForm
         spine.DropDownItems.AddRange([spineAll, spineSelected]);
 
         menu.DropDownItems.AddRange([live2D, spine]);
+        return menu;
+    }
+
+    private ToolStripMenuItem BuildMapMenu()
+    {
+        var menu = new ToolStripMenuItem("Map");
+        var open = new ToolStripMenuItem("Open Map...");
+        open.Click += (_, _) => LaunchMap(["--open"]);
+        var build = new ToolStripMenuItem("Build Map...");
+        build.Click += (_, _) => LaunchMap(["--build"]);
+        menu.DropDownItems.AddRange([open, build]);
         return menu;
     }
 

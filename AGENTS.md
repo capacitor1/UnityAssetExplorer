@@ -1,7 +1,8 @@
 # AGENTS.md — UnityAssetExplorer
 
 本文件是后续 AI/开发者的入口。**先读文档，再动代码。**
-v0.1.0 已收尾；当前状态以 `docs/00-context-recovery.md`、`docs/02-decisions.md` 为准。
+v0.1.0 已发布；v0.2.0 编写完成（2026-11-30），待用户审核后发布（增量见
+`docs/version/0.2.0.md`）。当前状态以 `docs/00-context-recovery.md`、`docs/02-decisions.md` 为准。
 
 ## 最高优先级：禁止 UAE 软件级限制（D-047）
 
@@ -20,6 +21,12 @@ v0.1.0 已收尾；当前状态以 `docs/00-context-recovery.md`、`docs/02-deci
 
 - **v0.1.0 已发布**：标准 Unity、GI Live、GI 旧版 `blk`、HSR、Endfield、ZZZ 主路径，
   浏览/Preview/Export/Raw/Dump、原生编解码、GUI 体验均已收尾。
+- **v0.2.0 编写完成（待发布）**：新增 `unity.cn`（通用 UnityCN + key 列表/窗口）、
+  `unity.fsfakeheader`（扫描首个 `UnityFS`）、标准 GZIP/UnityWebData 容器；HSR CBT2、
+  Arknights、GuiLongChao、Honkai Impact 3rd 四个游戏插件；导出分组 `BySourceFileName`/
+  `Flat`、会话级 Custom Unity Version、独立 Map 程序；AudioClip 按真实容器后缀导出
+  （FSB/MP4/…，ISOBMFF AAC 用 WebView2 预览）；ETC 3DS、PCM24/FLOAT/MPEG、RayTracing
+  opaque 理论支持；全弹窗统一图标。
 - **逻辑插件架构（D-090）**：游戏行为在 `Games/` 的编译期插件模块，Core 只做接口主板、
   分发、标准回退。无动态 DLL、无程序集拆分。
 - **独立 Console ACL 宿主**：`UnityAssetExplorer.AclWorker.exe` 是单请求进程工具，
@@ -34,7 +41,9 @@ v0.1.0 已收尾；当前状态以 `docs/00-context-recovery.md`、`docs/02-deci
   并在对应文档标注“理论实现，未经真实样本测试”。
 - 理论实现必须走稳定、可复现的正常逻辑路径：优先 TypeTree → Managed 程序集精确布局 →
   已命名的格式版本布局。**禁止用文件名、扩展名、内容嗅探/文件头猜测、逐个 offset 尝试**
-  来发现或识别资源；这些只能用于已由资产引用链确认后的格式解析。
+  来发现或识别资源；这些只能用于已由资产引用链确认后的格式解析。用户显式选择的插件可以把
+  声明的输入变换（如 Fake Header 扫描签名）作为正常路径，但不能因此改动 `unity.standard`
+  的自动识别规则。
 - 由游戏引用链确认的明文 TextAsset 不需要 Advanced Export 探测；Advanced Export 只负责
   非明文/内嵌在 MonoBehaviour 等需要重建入口的数据。
 - 遇到真实样本后优先复测理论实现；失败时按文档记录修正，不删除理论分支。
@@ -108,14 +117,15 @@ v0.1.0 已收尾；当前状态以 `docs/00-context-recovery.md`、`docs/02-deci
 src/UnityAssetExplorer.Core/
   IO/            source、slice、VFS、流工具
   Diagnostics/   诊断、trace、系统容量错误
-  Formats/       Container（UnityFS 默认）、SerializedFile、TypeTree（Standard 默认实现）
+  Formats/       Container（UnityFS/GZIP/UnityWebData 默认）、SerializedFile、TypeTree（Standard 默认实现）
   Plugins/       IAssetTypePlugin、注册表、分发、AssetExtensionBag
-  Games/         GamePlugin 组合 + Standard/Genshin/HSR/Endfield/ZZZ 逻辑插件
+  Games/         GamePlugin 组合 + Standard/FakeHeader/UnityCn/Genshin/HSR/BH3/Endfield/Arknights/ZZZ/AP/GLC 逻辑插件
   Assets/        按类型垂直切片（Common/Texture2D/Sprite/Mesh/Animation/Live2D/Spine/...）
   Export/        导出编排、命名、路径策略
   Preview/       UI 无关预览
   Session/       AssetSession、catalog、生命周期
 src/UnityAssetExplorer.App/        WinForms 壳 + WPF 3D/NAudio/WebView2
+src/UnityAssetExplorer.Map/        独立 Map WinForms + SQLite `.uaemap` 快照/搜索/引用图
 src/UnityAssetExplorer.Native/     D3DCompiler/Ooz/ACL/FBX（唯一原生边界）
 src/UnityAssetExplorer.AclWorker/  独立 Console 入口 + build/publish 接线；仅依赖 Native
 licenses/                          项目/第三方许可与单一 ZIP 源码保留
@@ -147,13 +157,24 @@ docs/                              设计/格式/维护文档
 
 - `publish.ps1` 只负责发布，不运行测试。
 - 输出 `dist/UnityAssetExplorer-<version>/` 与 `-win-x64.zip`。
-- dist 根目录只放主程序、Console ACL 宿主及其清单/共享依赖、README、`native/win-x64`
-  DLL 和需要保留的 `runtimes/win-x64`；许可/源码保留文件只在 `licenses/`。
-  Console 宿主四个文件必须完整随包分发。
+- dist 根目录只放主程序、独立 Map 程序、Console ACL 宿主及其清单/共享依赖、README、
+  `native/win-x64` DLL、`storage/cnkeys.json` 种子键列表和需要保留的 `runtimes/win-x64`；
+  许可/源码保留文件只在 `licenses/`。Console 宿主四个文件必须完整随包分发。
+
+## 版本文档与发布纪律
+
+- **版本增量文档**：允许在 `docs/version/` 添加以版本号命名的独立文档（如
+  `docs/version/0.2.0.md`），但用途仅限于“记录当前版本的增量功能更新”，目的仅限于后续
+  发布 GitHub release 时填充对应版本的 release readme 说明。每次新版本新增功能后，必须把
+  新增内容更新到对应版本文档。版本增量文档不得散落在 `docs/` 根目录。
+- **GitHub 上传**：如用户没有明确要求上传到 GitHub，则**不得**把任何内容更新/推送到
+  GitHub。本地构建、提交或发布包不等于授权推送。
+- **GitHub Release Note**：如用户要求发布新版本到 GitHub，Release Note 必须使用英文，
+  风格规范，可参考已有版本的写法。
 
 ## 参考 AnimeStudio
 
-- `../AnimeStudio-master` **只读**，不修改。
+- `reference/AnimeStudio-master` **只读**，不修改（同时保留了 `reference/CNKeys.json`）。
 - 可复制小型、自包含算法（哈希、版本表、crypto、容器字段顺序）；必须重写 I/O、
   生命周期、bundle 缓存、TypeTree 执行、导出编排、UI 状态。
 - 复制代码在 `licenses/THIRD-PARTY-NOTICES.md` 注明来源与许可。
@@ -162,3 +183,6 @@ docs/                              设计/格式/维护文档
 
 - 新决策 → `docs/02-decisions.md`（编号递增）
 - 架构/插件/内存/原生/阶段/格式 → 对应 `03`–`11`、`13`
+- 文档分工：`04` 写插件行为，`13` 写字节级格式，`10` 写验证证据；不要把同一份细节复制到
+  多处，跨文档只引用章节。
+- 版本增量 → `docs/version/<version>.md`；发布纪律见上文。

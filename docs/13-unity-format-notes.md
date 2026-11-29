@@ -1,4 +1,4 @@
-# 13 — Unity / GI / Live2D 格式事实
+# 13 — Unity / 游戏容器与资源格式事实
 
 > 只保留实现当前格式所需事实。未验证项不要当作已支持；不设 UAE 软件级上限（D-047）。
 
@@ -30,15 +30,126 @@ u32 compressedBlocksInfoSize / uncompressedBlocksInfoSize / flags
   支持 header version 6–8；未知版本明确报错。压缩值 0 None、1 LZMA、2 LZ4、3 LZ4HC、
   5 Zstd/私有；Zstd 为理论实现，LZHAM 未实现。压缩值 9 只在 GI Blb3 的独立 handler 中表示
   Oodle，通用 UnityFS 不把它当 Oodle。
+- `header.size` 是**相对签名处**的包长度（签名前若另有私有前缀不计入其中）。标准
+  `unity.standard` 要求签名在 offset 0；`unity.fsfakeheader` 显式扫描第一个 `UnityFS`
+  再切片，切片长度按 `file.Length - offset`，block/节点偏移仍相对切片起点（`04` §4.2）。
+
+### 2.1.1 UnityCN 记录
+
+- 记录紧跟 header flags 之后、version 7 的 16 字节对齐之前，固定 0x46 字节：
+  `u32` + `info[16]` + `infoKey[16]` + `u8` + `signature[16]` + `signatureKey[16]` + `u8`。
+- 用 16-byte AES-ECB key 对两个 `*Key` 做加密后与 `info`/`signature` 异或：
+  signature 必须是 `#$unity3dchina!@` 或 `#$manjuuunity*!@`；info 展开 nibble 得到 `Index`
+  与转置后的 `Sub` 表。数据块 `flags & 0x100` 且压缩为 LZ4/LZ4HC 时，先按块序号走
+  长度记录解密，再 LZ4 解压；未压缩块不解密。
+- 记录是否存在取决于 `unityRevision`：2020 及更早、2020.3.34 及更早、2021.3.2 及更早、
+  2022.3.1 及更早使用 `0x200`（该位此时是加密，不是 padding）；更新版本使用 `0x400`，
+  `0x1000` 也接受。`0.0.0`/空版本且只有 `0x200` 时先尝试记录签名，识别失败则按 padding
+  处理。该规则来自 AnimeStudio 的版本表。
+
+### 2.1.2 GuiLongChao 私有记录与链接 LZ4（`enc.guilongchao`）
+
+- `.dab` 是多个独立 UnityFS unit 首尾串接；`header.size` 界定每个 unit，剩余部分继续解析。
+  样本 version 8、`unityVersion=5.x.x`、`unityRevision=2021.3.31f1`、flags `0x643`。
+- header flags 后为 12-byte 私有记录：`u32` + 8 payload bytes；随后相对 unit 起点对齐 4，
+  version ≥ 7 再对齐 16 后读 blocks-info。payload 的 16 个 nibble 以
+  `rot[(i % 4) * 4 + i / 4]` 转置成 16 项旋转表；没有 UnityCN 的 `Index`/`Sub`/签名。
+- blocks-info 与数据块属于一条链接 LZ4 流：64 KiB 历史初始为**全零**，blocks-info 是流的
+  第一块，开头的 match 可以指向流起点之前的零；每个数据块以前序解压结果的 64 KiB 尾部为
+  字典。未压缩块原样拷贝并计入历史。
+- 数据块 `flags & 0x100` 且压缩为 LZ4/LZ4HC 时，仅旋转**每块前 20 个 LZ4 chunk** 的
+  token、长度扩展与 2-byte match offset；literal 不变。rotate 量为
+  `(rot[((idx>>2)&3)+4] + rot[idx&3] + rot[((idx>>4)&3)+8] + rot[(byte)idx>>6 + 12]) & 7`，
+  `byte.RotateLeft`；每个 chunk 的 `idx` 从该块在块表中的序号开始，chunk 内每处理一个控制
+  字节 +1。超出 20 个 chunk 的字节保持原样。
+- 解压后表结构与标准 UnityFS 相同；`dataOffset = align16(blocksInfoEnd)`。AssetBundle 的
+  `m_PathFlags` 位于 `m_ExplicitDataLayout` 之后，插件声明 `assetBundle.noPathFlagsAfterName=true`。
+
+### 2.1.3 标准 GZIP 与 UnityWebData（`unity.standard`）
+
+- GZIP：`1F 8B`。解压走 `GZipStream`，多 member 可连接；member 之后的尾随字节被忽略。
+  UAE 流式解压到 `TempCache`（未知长度写入），返回单个 `gzip` 节点，再由 session 重新探测，
+  因此可套 UnityWebData / UnityFS / SerializedFile / 另一层 gzip。
+- `UnityWebData1.0`（WebGL `.data` / `*.data.unityweb` 解压后）：
+
+```text
+u8[16]  "UnityWebData1.0\0"
+u32     headerSize      // 块内绝对偏移，等于首个文件数据的起点
+repeat while pos < headerSize:
+    u32 offset          // 相对块起点
+    u32 size
+    u32 pathLength
+    u8[pathLength] path // UTF-8
+data at offset, size    // 首个条目通常 offset == headerSize
+```
+
+- 块长度 = `max(headerSize, 所有 offset+size)`；多块首尾串接时，session 以第一个块的
+  `InputLength` 切出余量再交给同一 handler。节点数据只做懒切片，只有头表被解析。
+  实测 `samples/game.data`：`headerSize=0xF0`、6 条目、`data.unity3d` 为 UnityFS v6、
+  `sharedassets0.resource` 与 `data.unity3d` 同级。
 
 ### 2.2 GI Live Blb3 / 旧版 blk
 
-- Blb3：`42 6c 62 03`，前缀 metadata/seed/私有变换；Oodle/LZ4HC。
+- Blb3：`42 6c 62 03`，前缀 metadata/seed/私有变换；Oodle/LZ4HC；Blb prefix 只处理前
+  128 bytes，相对表基准为字段自身起点。
+- 原始 Unity 字符串 `2017.4.30f1\n2` 保留；不能抬整包版本；raw/effective classID/平台分离。
 - 旧版 `blk`：`62 6c 6b 00` + i32 keySize + key/key-skip + i16 seedSize；dataOff 通常 0x2A；
   GI SBox + 预展开 AES 反变换 + IV，MT19937-64 生成 0x1000 XOR pad；流首为 `mhy0/mhy1`。
 - Mhy0/1：`mhy0|mhy1` + u32 blocksInfoSize；头部 GI Mhy 解扰后从 0x20/0x30 读取
   MhyUInt/MhyInt/MhyString 表；块为 LZ4（或 Oodle），mhy0 块前缀 12、mhy1 前缀 28。
 - 一个 `blk` 可包含多个串接 `mhy0`，每个通常含一个 CAB SerializedFile 和一个 `.resS`。
+- 私有 classID：1204/1206 只恢复名称/Raw，不当成 Unity LODGroup；1208 MiHoYoBinData 无 XOR。
+
+### 2.2.1 Arknights 普通 UnityFS（`enc.arknights`）
+
+- 标准 UnityFS v8 头；样本 `5.x.x` / `2021.3.39f1`、flags `0x243`。blocks-info 使用标准
+  LZ4HC，节点为 v22 SerializedFile 与 `.resS`。
+- 数据块 `flags & 0x3F`：0 = 未压缩；4/5 = Arknights 私有 LZ4（AnimeStudio 的 `LZ4Ak`）。
+  私有 LZ4 的 token 低 nibble 为 literal 长度、高 nibble 为 match 长度，两字节 match offset
+  为大端；literal 扩展、`+4` 最小 match 与重叠拷贝同标准 LZ4。不能用标准 LZ4 或 LZHAM/Zstd
+  解释 4/5。
+- blocks-info 仍走标准 LZ4/LZ4HC，私有变体只用于数据块。
+- Arknights AssetBundle 的 `m_PathFlags` 位于 `m_ExplicitDataLayout` 之后，不在 `m_Name`
+  之后；按 `m_Name` 后直接读 preload 表，不能用 TypeTree 字段存在性触发早期 4 字节跳过。
+
+### 2.2.2 Honkai Impact 3rd 加密 UnityFS
+
+- 文件是**多个独立 UnityFS unit 串接**；每个 unit 以 `UnityFS\0` 开始，随后的 `u32 key`
+  为大端。`key > 11` 时用 XORShift128（seed=key）解密 header，`key ≤ 11` 时按普通 UnityFS
+  处理。unit 内 header 语义固定 version 6，不做 16 字节对齐。
+- 解密后的字段顺序：`flags`(u32)、`size`(i64)、`uncompressedBlocksInfoSize`(u32)、
+  `compressedBlocksInfoSize`(u32)，字段本身大端读取，解密流按小端字节异或；随后是两个
+  ASCII 外观但被忽略的 cstring。
+- 样本 archive flags=`0x845`；blocks-info 声明压缩 5（Lz4Mr0k），但没有 `mr0k` magic 时按
+  普通 LZ4HC。数据块：0=None、3=LZ4HC、5=Lz4Mr0k。Mr0k 使用 BH3 key 集，并在 key1 上
+  执行 `SBox[(i%4*0x100)|key1[i]]` 预变换；payload 从 0x14 开始。
+- 2017.4 资源布局：Animator/`Mesh`/Renderer/SMR/AnimationClip 均有 BH3 私有字段；
+  详见 `04` §7。`MHYACLClip` 是 int32 字节数 + bytes + align + curveCount，由
+  `AnimeStudio.ACL.MHY.dll` 的 `DecompressClip` 解码。
+- 新版 Shader 的 `compressedBlob` 以 4 字节 `-1` 哨兵开头，随后才是 blob-data-block
+  数组；必须声明 `shader.blobDataBlocksAfterSentinel`。v9.2 样本的 program blob 还是
+  **未压缩**的（`compressedLength == decompressedLength`，LZ4 解码为 0），需声明
+  `shader.uncompressedBlob`，由 `ShaderBlobStore` 直接按 decompressedLength 切片。
+  `.resS`/`.resource` 节点不能被 SerializedFile 探测，否则任意 payload 字节可能被误报成
+  version/endianess/metadata 错误。
+
+### 2.2.3 Azure Promilia（`enc.azurepromilia`）
+
+- 样本为多 `UnityFS` 串接，`header.size` 小于文件长度，按各 bundle `size` 依次解析；
+  header 大端、version 8、`5.x.x`、`unityRevision='0.0.0'`、archive flags `0x643`
+  （LZ4HC + 合并目录 + 0x200 padding + 0x400 UnityCN）。
+- header 后 0x46 字节 UnityCN 记录；签名解密为 `#$manjuuunity*!@`；固定 key
+  `7a346c32336268352333356826333231`（CBT2/Release 通用）；实测 `Index` 为恒等表。
+- blocksInfo **不加密**（LZ4HC，从记录后 16 字节对齐处）；数据块从 blocksInfo 后
+  16 字节对齐处开始，flags `0x103`（LZ4HC+0x100）或 `0x100`（未压缩）。仅 LZ4 块执行
+  UnityCN 解密；每块解密起点为该块在块表中的序号，解密后再 LZ4 解压。
+- SerializedFile 为 v22（48 字节头），`unityVersion` 被剥为 `0.0.0`，需声明
+  `2022.3.62f3`；platform 19、TypeTree 有。
+- AnimationClip 在 `m_MuscleClip` 与 `m_ClipBindingConstant` 之间多一组私有 ACL 头
+  （4×UInt32 + float + 2 个字节数组，实测为空），由 hint
+  `animationClip.hasMuscleAclHeader` 声明，只消费固定 20 字节 + 两个数组长度。
+  `m_StreamedClip` 是 Unity 原生帧编码（time + keyCount + index + coeff，首帧 time 为
+  哨兵 `FF FF 7F FF`），不是 ACL `compressed_tracks`；跳过哨兵后正常解码。
 
 ### 2.3 Arknights: Endfield VFS（`.chk`）
 - 8-byte 头验证 + 大端指纹字段；`encFlags>=7` 时数据基址 48，否则 40。
@@ -85,6 +196,11 @@ u32 compressedBlocksInfoSize / uncompressedBlocksInfoSize / flags
 - `mhy0` header 从 0x20 读 mhy 长度、entry 前缀 12；`mhy1` 为 0x30/28。
   长度字段是 7 字节 MhyUInt，节点路径字段 0x105。
 - blocksInfo 与数据块均由首字节 `0x8C` 判定 Oodle，否则 LZ4；当前样本为 Oodle。
+- TypeTree=false 的 2019.4 私有布局由 hints 提供：Texture2D `m_IsPreProcessed`/
+  `m_IsCompressed`/external mip index；Mesh metrics/compression/BVH 尾段；Material
+  `m_EnabledPassMask`（hash 6BDB…）；Renderer Hi-Z/高着色率/光追 mask 与 SMR
+  `m_CullingDistance`/`m_SortingFudge`；Avatar `m_UseNextLevelForRootMotionSkeleton`；
+  AnimatorController transition 字段与 hash 986… 的 `m_TypeID`。
 - ZZZ AnimationClip 的 `m_ClipData` 是 split ACL：u32 transform size + transform
   `compressed_tracks`，16 字节对齐后是 u32 scalar size + scalar `float1f`
   `compressed_tracks`，随后是 `m_CurveCount` 与 database metadata byte array；
@@ -115,10 +231,14 @@ u32 compressedBlocksInfoSize / uncompressedBlocksInfoSize / flags
   否则读 inline 数据。
 - top-down 输出：非压缩按行翻转；BCn 先解码逻辑像素再整行翻转；奇数高度按 4×4 填充。
 - 支持 BC1–BC7/BC6H、RGBA/RGB/BGRA/ARGB/R8/R16/RG/RGB565/4444/Half/Float/RGB9e5。
+- Endfield Texture2D 额外有 `m_TextureGroup`。
 - DXT1Crunched/DXT5Crunched：托管 `KevInc.CrnLib` 解码为 DXT1/DXT5 后走现有 BCn 解码。
 - ETC1/ETC2/EAC、ASTC（含 HDR）、PVRTC、ATC、YUY2 由托管 `AssetRipper.TextureDecoder`
-  解码；ETC_RGB4Crunched 由 CrnLib 得到 ETC1 块后走 ETC1 解码。ETC2_RGBA8Crunched、
-  ETC 3DS 布局仍未实现。无真实游戏样本的格式为理论实现，拿到样本后复测。
+  解码；ETC_RGB4Crunched 由 CrnLib 得到 ETC1 块后走 ETC1 解码。`ETC_RGB4_3DS` /
+  `ETC_RGBA8_3DS` 按 AnimeStudio 同一路径使用普通 ETC1 / ETC2A8 块解码（第三方 PICA200
+  解码器也把 PICA_ETC1_* 视为透明容器内的普通 ETC 块）；若真实 3DS 样本显示额外 tiling
+  再按样本修正。ETC2_RGBA8Crunched 仍未实现（CrnLib 只支持 ETC1 8bpp，缺少 ETC2 alpha
+  16bpp），平台 swizzle 也未实现。无真实游戏样本的格式为理论实现，拿到样本后复测。
 - BCn 默认仍用 `BCnEncoder.Net`；Options 可切换 BC1/3/4/5/7 到 AssetRipper 后端。
 - `Preserve HDR` 默认开启：独立 Texture2D 的 RGBAHalf/ASTC HDR 导出 Radiance `.hdr`；
   关闭时导出 8-bit PNG。Model/Spine/Live2D 纹理引用固定为 PNG。
@@ -153,8 +273,12 @@ u32 compressedBlocksInfoSize / uncompressedBlocksInfoSize / flags
 
 ## 7. AudioClip / Font / VideoClip
 
-- AudioClip：5.x 与 2020+ 字段；外部 `.resS`/offset/size 或 inline；默认原样导出 FSB，
-  可选 WAV（Fmod5Sharp/NAudio）；预览/播放不初始化导出设备。
+- AudioClip：5.x 与 2020+ 字段；外部 `.resS`/offset/size 或 inline；默认保留编码负载，
+  后缀按负载内容判定（FSB4/FSB5→`.fsb`、第 4-7 字节 `ftyp`→`.mp4`、`RIFF/WAVE`→`.wav`、
+  `OggS`→`.ogg`、`ID3`/MPEG 同步→`.mp3`、ADTS→`.aac`、未知→`.bin`），可选 WAV
+  （Fmod5Sharp/NAudio）；预览/播放不初始化导出设备。WebGL 的 AAC 位于 ISOBMFF
+  （实测 `ftyp mp42`），预览直接复用 VideoClip 的 WebView2 播放，不再要求 FSB；
+  WAV 转换仍只支持 FSB4/FSB5。
   Fmod5Sharp 对部分编码（实测 IMA ADPCM / XBOX 4-bit IMA）重建出的 RIFF/WAVE 把 `RIFF`
   与 `data` 长度字段留为 0（PCM16 则已填好），而 NAudio 用 `RIFF` 长度界定 chunk 扫描范围，
   为 0 时不会进入扫描，直接抛 “No fmt chunk found”。因此重建后按实际 chunk 布局补写为 0 的
@@ -277,6 +401,12 @@ u32 compressedBlocksInfoSize / uncompressedBlocksInfoSize / flags
   相对 offset、固定头/块头；完整保留未解释区段。
 - Endfield Clip 额外字段：`m_TransferCompressed`、`m_aclType`、`m_AclCompressedBuffer`、
   clip-tag/transition tail、`m_CompressedCurveCount`。由插件选择布局。
+- GuiLongChao 的 `Clip`（`OffsetPtr<Clip>`）在 `m_ConstantClip` 之后还有
+  `m_QuantizedClip` 与 `m_PredictClip`：前者 11 个 u32（frame/curve/rate/begin/static/dynamic/
+  type/indices/static/frameSize/dynamicOffset）+ 对齐 byte 数组；后者 14 个 u32 + 对齐 byte
+  数组。TypeTree 有这两个字段时必须消费，否则后续 binding/event 错位。普通
+  streamed/dense/constant 为空且 quantized 有样本时，UAE 保留原始 payload 并明确报告
+  未解码，不生成空动画。
 
 ### 11.5 ACL 三种不同结构
 
@@ -315,6 +445,20 @@ u32 compressedBlocksInfoSize / uncompressedBlocksInfoSize / flags
 - 含有非空 HSR ACL 的 clip 由 `AnimeStudio.ACL.SR` uniformly-sampled ABI 解码；Core 的
   通道顺序为 `[streamed][dense][ACL][constant]`，与 GI/Endfield 不同。55/55 本地 clip
   已解码并导出 `.anim`。
+
+### 11.6.1 HSR CBT2
+
+- 容器与 live HSR 相同（ENCR/Mr0k、Oodle/LZ4），差异只在资源类型布局。
+- AnimationClip：`MHYACLClip` 与 `m_AclClipData`/`m_AclBindings`/`m_AclRange` 同 live；
+  `m_IndexArray` 为 Int32，事件表后没有 live 的 4 字节 opaque 尾。
+- Animator：保留 `m_MotionSkeletonMode`(int32)，无 live 的 16 字节尾。
+- AnimatorController：标准 2019 行为表
+  `m_StateMachineBehaviourVectorDescription` + `m_StateMachineBehaviours` +
+  `m_MultiThreadedStateMachine`，无 live 的 16 字节尾。
+- MeshRenderer 为 stock；SkinnedMeshRenderer 为 stock + 4 字节 opaque 尾。
+- Shader 为 stock Unity 2019 布局（7/7 真实 Shader 精确消费）；不启用 live HSR 的
+  texture/buffer register-space、sampler-space、multi-draw、keyword-mask、platform-info、
+  external-blob 与 trailing-int 扩展。
 
 ## 12. Live2D / Cubism
 
@@ -383,6 +527,6 @@ u32 compressedBlocksInfoSize / uncompressedBlocksInfoSize / flags
 
 ## 15. 外部资源
 
-- `.resS`/`.resource` 解析顺序：容器完整路径/文件名 → 当前目录 → 父目录 →
-  session 已打开输入文件名索引。
+- `.resS`/`.resource` 解析顺序：当前容器（完整路径/文件名）→ 外层容器链 → 当前目录 →
+  父目录 → session 已打开输入文件名索引。
 - 只索引已打开输入，不做全盘递归扫描；缺失/越界显式诊断。

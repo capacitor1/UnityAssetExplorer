@@ -147,8 +147,8 @@ public sealed class ShaderView
         var hints = entry.Hints;
         options = options with
         {
-            UncompressedBlob = options.UncompressedBlob || hints.GetBool("shader.uncompressedBlob"),
-            BlobDataBlocksAfterSentinel = options.BlobDataBlocksAfterSentinel || hints.GetBool("shader.blobDataBlocksAfterSentinel"),
+            UncompressedBlob = options.UncompressedBlob || hints.GetBool(ShaderLayoutHints.HasUncompressedBlob),
+            BlobDataBlocksAfterSentinel = options.BlobDataBlocksAfterSentinel || hints.GetBool(ShaderLayoutHints.HasBlobDataBlocksAfterSentinel),
             SplitKeywordIndices = options.SplitKeywordIndices || hints.GetBool("shader.splitKeywordIndices"),
             HasAdditionalBlobFlag = options.HasAdditionalBlobFlag || hints.GetBool("shader.hasAdditionalBlobFlag"),
             HasProgramHash = options.HasProgramHash || hints.GetBool("shader.hasProgramHash"),

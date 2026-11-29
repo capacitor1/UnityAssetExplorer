@@ -1,21 +1,29 @@
-using UnityAssetExplorer.Core.Assets.VideoClip;
 using UnityAssetExplorer.Core.IO.Cache;
 
 namespace UnityAssetExplorer.Core.Preview;
 
-/// <summary>Physical MP4 extracted into this cache session for MediaFoundation/WPF playback.</summary>
+/// <summary>
+/// Physical media file (video, or audio-only MP4) extracted into this cache session for WebView2
+/// playback. The host only needs <see cref="Path"/>; ownership of the temp file lives here.
+/// </summary>
 public sealed class VideoPreviewData : IDisposable
 {
     private TempCacheFile? _file;
     private bool _disposed;
 
-    public VideoPreviewData(VideoClipView clip, TempCacheFile file)
+    public VideoPreviewData(string name, string extension, TempCacheFile file)
     {
-        Clip = clip;
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(file);
+        Name = name;
+        Extension = extension;
         _file = file;
     }
 
-    public VideoClipView Clip { get; }
+    public string Name { get; }
+
+    public string Extension { get; }
+
     public string Path => _file?.Path ?? throw new ObjectDisposedException(nameof(VideoPreviewData));
 
     public void Dispose()

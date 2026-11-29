@@ -95,9 +95,16 @@ public static class AudioClipDecoder
         var index = view.Info.SubsoundIndex;
         if (index < 0 || index >= bank.Samples.Count) index = 0;
         var sample = bank.Samples[index];
-        if (!sample.RebuildAsStandardFileFormat(out var encoded, out var extension))
+        if (TryGetRawPcmPayload(sample, bank.Header.AudioType, out var rawFormat, out var rawData, out var rawLength))
+        {
+            return WriteRawPcmWav(path, rawFormat, rawData, rawLength, peakCount, writePeaks, cancellationToken);
+        }
+
+        if (!TryRebuildExtended(sample, bank.Header.AudioType, out var encoded, out var extension) &&
+            !sample.RebuildAsStandardFileFormat(out encoded, out extension))
             throw new NotSupportedException(
-                $"FSB sample '{sample.Name}' uses codec {bank.Header.AudioType}; WAV conversion is not supported for it.");
+                $"FSB sample '{sample.Name}' uses codec {bank.Header.AudioType}; WAV conversion is not supported for it. " +
+                "Use the original-payload audio export to preserve the encoded sample data.");
 
         cancellationToken.ThrowIfCancellationRequested();
         // Fmod5Sharp zeroes the RIFF/data sizes for some codecs (e.g. IMA ADPCM); patch them here so
@@ -368,6 +375,113 @@ public static class AudioClipDecoder
 
         peaks = values;
         return true;
+    }
+
+    /// <summary>
+    /// Resolves raw PCM24/PCMFLOAT straight from the FSB sample. These are written directly to
+    /// WAV without first materializing a second WAV and decoding it again through NAudio.
+    /// </summary>
+    private static bool TryGetRawPcmPayload(FmodSample sample, FmodAudioType codec,
+        out WaveFormat format, out byte[] data, out int length)
+    {
+        format = null!;
+        data = [];
+        length = 0;
+        if (codec is not (FmodAudioType.PCM24 or FmodAudioType.PCMFLOAT))
+        {
+            return false;
+        }
+
+        var channels = (int)sample.Metadata.Channels;
+        var frequency = (int)sample.Metadata.Frequency;
+        if (channels <= 0 || frequency <= 0)
+            throw new InvalidDataException($"FSB sample '{sample.Name}' has invalid channel/sample-rate metadata.");
+        var bytesPerSample = codec == FmodAudioType.PCM24 ? 3 : 4;
+        var expected = checked((long)sample.Metadata.SampleCount * channels * bytesPerSample);
+        if (expected > Array.MaxLength)
+            throw new SystemCapacityException(
+                $"FSB sample '{sample.Name}' PCM payload is {expected} bytes; the CLR array limit is {Array.MaxLength}.");
+        if (expected > sample.SampleBytes.Length)
+            throw new InvalidDataException(
+                $"FSB sample '{sample.Name}' declares {sample.Metadata.SampleCount} frames but carries only " +
+                $"{sample.SampleBytes.Length} bytes of PCM data.");
+
+        format = WaveContainerInspector.BuildRawPcmFormat(sample, codec);
+        data = sample.SampleBytes;
+        length = (int)expected;
+        return true;
+    }
+
+    /// <summary>
+    /// Writes a raw PCM WAV in one pass. The caller already validated peakCount and the sample
+    /// layout; this path intentionally avoids an intermediate WAV and a second decode pass.
+    /// </summary>
+    private static AudioDecodedInfo WriteRawPcmWav(string path, WaveFormat format, byte[] source,
+        int length, int peakCount, bool writePeaks, CancellationToken cancellationToken)
+    {
+        var frameBytes = FrameStride(format);
+        var totalFrames = frameBytes > 0 ? length / frameBytes : 0L;
+        var peaks = new float[ArrayCapacity.Length(checked((long)peakCount * 2))];
+        if (peakCount > 0 && length > 0)
+        {
+            var framesSeen = 0L;
+            AccumulatePeaks(source.AsSpan(0, length), format, frameBytes, ref framesSeen,
+                Math.Max(1L, totalFrames), peaks, peakCount);
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16))
+            {
+                var header = WriteHeader(output, format, 0);
+                output.Write(source, 0, length);
+                if ((length & 1) != 0) output.WriteByte(0);
+                output.Position = 4;
+                WriteUInt32(output, checked((uint)(output.Length - 8)));
+                output.Position = header - 4;
+                WriteUInt32(output, checked((uint)length));
+            }
+
+            File.Move(temporary, path, overwrite: true);
+            if (writePeaks) WritePeaks(Path.ChangeExtension(path, ".peaks"), peaks);
+        }
+        catch
+        {
+            try { File.Delete(temporary); } catch (Exception) { }
+            throw;
+        }
+
+        return new(format.SampleRate, format.Channels, format.BitsPerSample,
+            TimeSpan.FromSeconds(format.SampleRate > 0 ? (double)totalFrames / format.SampleRate : 0),
+            peakCount, peaks)
+        {
+            SampleCount = totalFrames,
+            DataBytes = length,
+        };
+    }
+
+    /// <summary>
+    /// Codec that Fmod5Sharp can expose but does not rebuild to a standard container: FSB's native
+    /// MPEG frame stream. The MPEG bytes are the MP3 payload stored verbatim by FMOD (no FSB
+    /// wrapper); NAudio validates the frame header and decodes it.
+    /// </summary>
+    private static bool TryRebuildExtended(FmodSample sample, FmodAudioType codec,
+        out byte[] data, out string extension)
+    {
+        if (codec != FmodAudioType.MPEG)
+        {
+            data = [];
+            extension = string.Empty;
+            return false;
+        }
+
+        data = sample.SampleBytes;
+        extension = "mp3";
+        if (data.Length == 0) return false;
+        using var probe = new MemoryStream(data, writable: false);
+        return WaveContainerInspector.Inspect(probe).Kind == WaveContainerKind.Mp3;
     }
 
     /// <summary>
