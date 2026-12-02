@@ -14,6 +14,8 @@
   <ItemGroup>
     <Content Include="..\..\storage\cnkeys.json" Link="storage\cnkeys.json"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- i18n runtime files are generated from the checked-in TSV sources by publish.ps1 or
+         tools/build-i18n.ps1; only the .tsv text is stored in the repository. -->
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UnityAssetExplorer.Core\UnityAssetExplorer.Core.csproj" />
+    <ProjectReference Include="..\UnityAssetExplorer.I18n\UnityAssetExplorer.I18n.csproj" />
     <ProjectReference Include="..\UnityAssetExplorer.Native\UnityAssetExplorer.Native.csproj" />
   </ItemGroup>
 

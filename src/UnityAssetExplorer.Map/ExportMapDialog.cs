@@ -5,8 +5,8 @@ namespace UnityAssetExplorer.Map;
 internal sealed class ExportMapDialog : Form
 {
     private readonly TextBox _output = new() { Dock = DockStyle.Fill };
-    private readonly Button _browse = new() { Text = "Browse...", AutoSize = true };
-    private readonly CheckBox _dependencies = new() { Text = "Include dependencies", AutoSize = true, Checked = true };
+    private readonly Button _browse = new() { Text = MapI18n.T("common.browse"), AutoSize = true };
+    private readonly CheckBox _dependencies = new() { Text = MapI18n.T("map.export.includeDependencies"), AutoSize = true, Checked = true };
     private readonly ComboBox _mode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     private readonly ComboBox _layout = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     private readonly NumericUpDown _parallelism = new()
@@ -17,12 +17,12 @@ internal sealed class ExportMapDialog : Form
         Dock = DockStyle.Left,
         Width = 100,
     };
-    private readonly Button _export = new() { Text = "Export", AutoSize = true };
-    private readonly Button _cancel = new() { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+    private readonly Button _export = new() { Text = MapI18n.T("common.export"), AutoSize = true };
+    private readonly Button _cancel = new() { Text = MapI18n.T("common.cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
 
     public ExportMapDialog(int selectedCount, string? initialDirectory, MapSettings settings)
     {
-        Text = "Export Map Selection";
+        Text = MapI18n.T("map.dialog.exportSelection");
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(620, 290);
         MinimumSize = new Size(540, 290);
@@ -32,9 +32,18 @@ internal sealed class ExportMapDialog : Form
         ShowInTaskbar = false;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
-        _mode.Items.AddRange(["Export", "Raw", "Dump"]);
+        _mode.Items.AddRange([
+            MapI18n.T("export.mode.export"),
+            MapI18n.T("export.mode.raw"),
+            MapI18n.T("export.mode.dump"),
+        ]);
         _mode.SelectedIndex = 0;
-        _layout.Items.AddRange(["By type name", "By container path", "By source file name", "Flat"]);
+        _layout.Items.AddRange([
+            MapI18n.T("export.layout.byType"),
+            MapI18n.T("export.layout.byContainer"),
+            MapI18n.T("export.layout.bySource"),
+            MapI18n.T("export.layout.flat"),
+        ]);
         _layout.SelectedIndex = 0;
         _parallelism.Value = Math.Clamp(settings.MaxDegreeOfParallelism, 1, 1024);
         if (!string.IsNullOrWhiteSpace(initialDirectory)) _output.Text = initialDirectory;
@@ -58,18 +67,23 @@ internal sealed class ExportMapDialog : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        layout.Controls.Add(new Label { Text = $"Selected objects: {selectedCount}", AutoSize = true }, 0, 0);
-        layout.SetColumnSpan(layout.GetControlFromPosition(0, 0)!, 3);
-        layout.Controls.Add(new Label { Text = "Output folder", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+        var selectedLabel = new Label
+        {
+            Text = MapI18n.T("map.export.selectedObjects", selectedCount),
+            AutoSize = true,
+        };
+        layout.Controls.Add(selectedLabel, 0, 0);
+        layout.SetColumnSpan(selectedLabel, 3);
+        layout.Controls.Add(new Label { Text = MapI18n.T("common.outputFolder"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
         layout.Controls.Add(_output, 1, 1);
         layout.Controls.Add(_browse, 2, 1);
-        layout.Controls.Add(new Label { Text = "Mode", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
+        layout.Controls.Add(new Label { Text = MapI18n.T("common.mode"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
         layout.Controls.Add(_mode, 1, 2);
         layout.SetColumnSpan(_mode, 2);
-        layout.Controls.Add(new Label { Text = "Grouping", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 3);
+        layout.Controls.Add(new Label { Text = MapI18n.T("common.grouping"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 3);
         layout.Controls.Add(_layout, 1, 3);
         layout.SetColumnSpan(_layout, 2);
-        layout.Controls.Add(new Label { Text = "Parallelism", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 4);
+        layout.Controls.Add(new Label { Text = MapI18n.T("common.parallelism"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 4);
         layout.Controls.Add(_parallelism, 1, 4);
         layout.SetColumnSpan(_parallelism, 2);
         layout.Controls.Add(_dependencies, 1, 5);
@@ -97,8 +111,8 @@ internal sealed class ExportMapDialog : Form
         {
             if (!Directory.Exists(_output.Text))
             {
-                MessageBox.Show(this, "Select an existing output folder.", "Export Map", MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                MessageBox.Show(this, MapI18n.T("map.error.selectOutputFolder"), MapI18n.T("map.dialog.exportMap"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             var mode = _mode.SelectedIndex switch

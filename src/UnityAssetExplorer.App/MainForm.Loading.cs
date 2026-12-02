@@ -26,7 +26,7 @@ public sealed partial class MainForm
             var keyId = ParseUnityCnKeyId(settings.UnityCnKeyId);
             if (!keyStore.TryGetKey(keyId, out unityCnKey, out var keyError))
             {
-                throw new InvalidOperationException(keyError ?? "No UnityCN key is selected.");
+                throw new InvalidOperationException(keyError ?? AppI18n.T("app.error.noUnityCnKey"));
             }
         }
 
@@ -60,7 +60,7 @@ public sealed partial class MainForm
         using var dialog = new OpenFileDialog
         {
             Multiselect = true,
-            Filter = "All types|*.*",
+            Filter = AppI18n.T("common.filterAll"),
             RestoreDirectory = true,
         };
         if (!string.IsNullOrEmpty(_settings.LastOpenDirectory))
@@ -147,7 +147,7 @@ public sealed partial class MainForm
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            ShowError("Could not load input", ex.Message);
+            ShowError(AppI18n.T("app.error.loadInput"), ex.Message);
         }
     }
 
@@ -163,7 +163,7 @@ public sealed partial class MainForm
     {
         if (_busy || _closing)
         {
-            _statusLabel.Text = "Abort the current operation first.";
+            _statusLabel.Text = AppI18n.T("app.error.abortFirst");
             return;
         }
 
@@ -175,14 +175,14 @@ public sealed partial class MainForm
             await DetachSessionAsync();
             if (_closing) return;
             _previewWork = new BackgroundWorkScope();
-            Text = _titleBase; _statusLabel.Text = "Ready";
-            ShowPreviewMessage("Open a file or folder to begin.");
+            Text = _titleBase; _statusLabel.Text = AppI18n.T("app.status.ready");
+            ShowPreviewMessage(AppI18n.T("app.preview.openPrompt"));
             // Disposal has already detached the catalog and TempCache. Automatic reclaim is opt-in
             // because a compaction/trim after Reset can pause the UI for noticeable time.
             if (_settings.AutoMemoryReclaim)
                 await Task.Run(() => MemoryReclaimer.Reclaim(_settings.AggressiveMemoryReclaim)).ConfigureAwait(true);
         }
-        catch (Exception ex) { if (!_closing) ShowError("Reset failed", ex.Message); }
+        catch (Exception ex) { if (!_closing) ShowError(AppI18n.T("app.error.resetFailed"), ex.Message); }
         finally { EndOperation(); }
     }
 
@@ -204,16 +204,16 @@ public sealed partial class MainForm
     {
         if (_busy)
         {
-            _statusLabel.Text = "Abort the current operation first.";
+            _statusLabel.Text = AppI18n.T("app.error.abortFirst");
             return;
         }
 
-        _statusLabel.Text = "Reclaiming memory...";
+        _statusLabel.Text = AppI18n.T("app.status.reclaimingMemory");
         // The manual menu command is always the thorough mode; the Aggressive option only
         // controls automatic reclaim after large operations.
         await Task.Run(() => MemoryReclaimer.Reclaim(aggressive: true)).ConfigureAwait(true);
         if (!_closing && !IsDisposed)
-            _statusLabel.Text = "Memory reclaimed (thorough mode).";
+            _statusLabel.Text = AppI18n.T("app.status.memoryReclaimed");
     }
 
     private void OnAbort(object? sender, EventArgs e)
@@ -223,7 +223,7 @@ public sealed partial class MainForm
             return;
         }
 
-        _statusLabel.Text = "Aborting...";
+        _statusLabel.Text = AppI18n.T("app.status.aborting");
         _operationCts.Cancel();
     }
 
@@ -243,10 +243,10 @@ public sealed partial class MainForm
         _unityVersionOverride = null;
         var fixedVersion = GamePluginRegistry.FixedUnityVersion(_settings.ProfileId);
         _statusLabel.Text = fixedVersion is not null
-            ? $"Profile set to {_settings.ProfileId}; Unity version is fixed to {fixedVersion}."
+            ? AppI18n.T("app.status.profileFixedVersion", _settings.ProfileId, fixedVersion)
             : GamePluginRegistry.RequiresUnityCnKey(_settings.ProfileId)
-                ? "Profile set to Unity (CN); select a UnityCN key before loading files."
-                : $"Profile set to {_settings.ProfileId}; reload files to apply it.";
+                ? AppI18n.T("app.status.profileCn")
+                : AppI18n.T("app.status.profileSet", _settings.ProfileId);
     }
 
     private void OnSelectUnityCnKey(object? sender, EventArgs e)
@@ -262,8 +262,8 @@ public sealed partial class MainForm
         _settings.UnityCnKeyId = dialog.SelectedKeyId.ToString("D");
         SaveSettings();
         _statusLabel.Text = dialog.SelectedKeyId == Guid.Empty
-            ? "UnityCN key cleared."
-            : "UnityCN key selected; reload files to apply it.";
+            ? AppI18n.T("app.status.keyCleared")
+            : AppI18n.T("app.status.keySelectedReload");
     }
 
     private void OnCustomUnityVersion(object? sender, EventArgs e)
@@ -278,14 +278,14 @@ public sealed partial class MainForm
 
         if (dialog.IsFixed)
         {
-            _statusLabel.Text = $"Unity version is fixed to {fixedVersion} by {_settings.ProfileId}.";
+            _statusLabel.Text = AppI18n.T("app.status.unityVersionFixed", fixedVersion, _settings.ProfileId);
             return;
         }
 
         _unityVersionOverride = dialog.SelectedVersion;
         _statusLabel.Text = _unityVersionOverride is null
-            ? "Unity version: use each file's own version on the next load."
-            : $"Unity version set to {_unityVersionOverride}; applies to the next load.";
+            ? AppI18n.T("app.status.unityVersionAuto")
+            : AppI18n.T("app.status.unityVersionSet", _unityVersionOverride);
     }
 
     private static LoadedUnityVersion[] BuildLoadedUnityVersions(IReadOnlyList<AssetFile> files)
@@ -335,14 +335,14 @@ public sealed partial class MainForm
             return true;
         }
 
-        _statusLabel.Text = "Unity (CN) requires a key.";
+        _statusLabel.Text = AppI18n.T("app.status.cnRequiresKey");
         MessageBox.Show(this,
-            "No UnityCN key is selected.\n\nChoose a key in the window that opens next.",
-            "UnityCN key required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            AppI18n.T("app.error.keyRequiredPrompt"),
+            AppI18n.T("app.dialog.keyRequired"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         using var dialog = new UnityCnKeyDialog(currentId);
         if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedKeyId == Guid.Empty)
         {
-            _statusLabel.Text = "No UnityCN key selected; nothing was loaded.";
+            _statusLabel.Text = AppI18n.T("app.status.noKeyLoaded");
             return false;
         }
 
@@ -352,11 +352,11 @@ public sealed partial class MainForm
         var updated = Settings.UnityCnKeyStore.Load();
         if (!updated.TryGetKey(dialog.SelectedKeyId, out _, out var error))
         {
-            ShowError("UnityCN key", error ?? "The selected key is not usable.");
+            ShowError(AppI18n.T("app.dialog.key"), error ?? AppI18n.T("app.error.keyUnusable"));
             return false;
         }
 
-        _statusLabel.Text = $"UnityCN key selected: {updated.DisplayNameAt(dialog.SelectedKeyId)}";
+        _statusLabel.Text = AppI18n.T("app.status.keySelected", updated.DisplayNameAt(dialog.SelectedKeyId));
         return true;
     }
 
@@ -367,7 +367,7 @@ public sealed partial class MainForm
     {
         if (_busy || _closing)
         {
-            _statusLabel.Text = "Abort the current operation first.";
+            _statusLabel.Text = AppI18n.T("app.error.abortFirst");
             return;
         }
 
@@ -380,7 +380,8 @@ public sealed partial class MainForm
         BeginLoadProgress(files is IReadOnlyList<string> knownFiles ? knownFiles.Count : 0);
         var settings = _settings.Snapshot();
         var unityVersionOverride = _unityVersionOverride;
-        _statusLabel.Text = files is IReadOnlyList<string> ? "Loading..." : "Enumerating input files...";
+        _statusLabel.Text = files is IReadOnlyList<string>
+            ? AppI18n.T("app.status.loading") : AppI18n.T("app.status.enumerating");
         AssetSession? session = null;
         var completed = false;
         IProgress<AssetLoadProgress> progress = _loadProgressMailbox
@@ -419,17 +420,17 @@ public sealed partial class MainForm
             if (session.Files.Count == 0)
             {
                 foreach (var diagnostic in session.Diagnostics.Snapshot()) _hostDiagnostics.Add(diagnostic);
-                _statusLabel.Text = "No Unity file could be loaded. See Options > Debug > Diagnostics.";
+                _statusLabel.Text = AppI18n.T("app.status.noUnityFile");
                 return;
             }
 
             ReportLoadProgress(new(AssetLoadStage.PreparingAssetList, session.Files.Count, checked(session.Files.Count + 1),
-                "finishing previous preview work"));
+                AppI18n.T("app.load.finishingPreview")));
             await StopPreviewWorkAsync();
             if (_closing) return;
             cancellationToken.ThrowIfCancellationRequested();
             ReportLoadProgress(new(AssetLoadStage.PreparingAssetList, session.Files.Count, checked(session.Files.Count + 1),
-                "releasing previous session cache"));
+                AppI18n.T("app.load.releasingCache")));
             await DetachSessionAsync();
             if (_closing) return;
             cancellationToken.ThrowIfCancellationRequested();
@@ -449,7 +450,7 @@ public sealed partial class MainForm
                 }
                 catch (Exception cleanupError)
                 {
-                    _hostDiagnostics.Error("Could not detach a partially bound session: " + cleanupError.Message,
+                    _hostDiagnostics.Error(AppI18n.T("app.diagnostics.detachFailed", cleanupError.Message),
                         exception: cleanupError);
                 }
 
@@ -461,18 +462,18 @@ public sealed partial class MainForm
         }
         catch (OperationCanceledException)
         {
-            _statusLabel.Text = "Load canceled.";
+            _statusLabel.Text = AppI18n.T("app.status.loadCanceled");
         }
         catch (Exception ex) when (IsFileOpenFailure(ex) || ex is InvalidOperationException or ObjectDisposedException)
         {
-            ShowError("Could not load input", ex.Message);
+            ShowError(AppI18n.T("app.error.loadInput"), ex.Message);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Anything unexpected becomes a diagnostic plus a status error instead of escaping the
             // async void menu handler and losing the load state.
-            _hostDiagnostics.Error("Loading failed: " + ex.Message, exception: ex);
-            if (!_closing && !IsDisposed) ShowError("Could not load input", ex.Message);
+            _hostDiagnostics.Error(AppI18n.T("app.diagnostics.loadingFailed", ex.Message), exception: ex);
+            if (!_closing && !IsDisposed) ShowError(AppI18n.T("app.error.loadInput"), ex.Message);
         }
         finally
         {
@@ -523,14 +524,14 @@ public sealed partial class MainForm
         _sceneTreeView.ClearHierarchy();
         _dumpViewer.Clear();
         SetPreviewInfo(null);
-        ShowPreviewMessage("Select an asset to preview.");
+        ShowPreviewMessage(AppI18n.T("app.preview.selectAsset"));
 
         UpdateTitle(session, displayName);
         var diagnostics = session.Diagnostics.Count;
-        _statusLabel.Text =
-            $"Finished loading {session.Files.Count} files with {catalog.Count} assets" +
-            (_visibleRows.Count == catalog.Count ? string.Empty : $" ({_visibleRows.Count} supported shown)") +
-            (diagnostics > 0 ? $" ({diagnostics} diagnostics)" : string.Empty);
+        _statusLabel.Text = AppI18n.T("app.status.loaded",
+            session.Files.Count, catalog.Count,
+            _visibleRows.Count == catalog.Count ? string.Empty : AppI18n.T("app.status.supportedShown", _visibleRows.Count),
+            diagnostics > 0 ? AppI18n.T("app.status.diagnosticsCount", diagnostics) : string.Empty);
         ScheduleMemoryReclaim();
     }
 
@@ -634,7 +635,7 @@ public sealed partial class MainForm
         });
 
     private void ShowBusyMessage()
-        => MessageBox.Show(this, "Abort the current operation first.", "UnityAssetExplorer",
+        => MessageBox.Show(this, AppI18n.T("app.error.abortFirst"), "UnityAssetExplorer",
             MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     private static string GetFolderDisplayName(string folder)

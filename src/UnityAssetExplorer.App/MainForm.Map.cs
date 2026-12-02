@@ -10,9 +10,8 @@ public sealed partial class MainForm
         if (executable is null)
         {
             MessageBox.Show(this,
-                "UnityAssetExplorer.Map.exe was not found next to this build.\r\n\r\n" +
-                "Build the solution or use publish.ps1, then try again.",
-                "Map", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                AppI18n.T("app.map.notFound"),
+                AppI18n.T("app.menu.map"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -29,7 +28,7 @@ public sealed partial class MainForm
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {
-            MessageBox.Show(this, ex.Message, "Map", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, ex.Message, AppI18n.T("app.menu.map"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

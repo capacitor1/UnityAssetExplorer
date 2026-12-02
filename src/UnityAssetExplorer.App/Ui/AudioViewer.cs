@@ -14,8 +14,8 @@ namespace UnityAssetExplorer.App.Ui;
 internal sealed class AudioViewer : UserControl
 {
     private readonly WaveformPanel _waveform = new() { Dock = DockStyle.Fill };
-    private readonly Button _play = new() { Text = "Play", AutoSize = true };
-    private readonly Button _stop = new() { Text = "Stop", AutoSize = true };
+    private readonly Button _play = new() { Text = AppI18n.T("app.audio.play"), AutoSize = true };
+    private readonly Button _stop = new() { Text = AppI18n.T("app.audio.stop"), AutoSize = true };
     private readonly TrackBar _seek = new() { Minimum = 0, Maximum = 1000, TickStyle = TickStyle.None, Dock = DockStyle.Fill };
     private readonly TrackBar _volume = new() { Minimum = 0, Maximum = 100, Value = 100, TickStyle = TickStyle.None, Width = 120 };
     private readonly Label _time = new() { Text = "0:00 / 0:00", AutoSize = true, Padding = new(8, 6, 8, 0) };
@@ -52,7 +52,7 @@ internal sealed class AudioViewer : UserControl
         bottom.RowStyles.Add(new(SizeType.Absolute, 32));
         bottom.Controls.Add(_play, 0, 0);
         bottom.Controls.Add(_stop, 1, 0);
-        bottom.Controls.Add(new Label { Text = "Volume", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new(8, 6, 4, 0) }, 2, 0);
+        bottom.Controls.Add(new Label { Text = AppI18n.T("app.audio.volume"), AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new(8, 6, 4, 0) }, 2, 0);
         bottom.Controls.Add(_volume, 3, 0);
         bottom.Controls.Add(_time, 4, 0);
         bottom.Controls.Add(_seek, 0, 1);
@@ -88,7 +88,7 @@ internal sealed class AudioViewer : UserControl
         var decoded = data.Decoded;
         _waveform.Peaks = LoadPeaks(data);
         _waveform.InfoText = infoText;
-        _play.Text = "Play";
+        _play.Text = AppI18n.T("app.audio.play");
         _seek.Value = 0;
         _waveform.Position = 0;
         _time.Text = decoded is null ? "0:00" : $"0:00 / {Format(decoded.Duration)}";
@@ -110,7 +110,7 @@ internal sealed class AudioViewer : UserControl
         if (_output is { PlaybackState: PlaybackState.Playing })
         {
             _output.Pause();
-            _play.Text = "Play";
+            _play.Text = AppI18n.T("app.audio.play");
             return;
         }
 
@@ -133,15 +133,16 @@ internal sealed class AudioViewer : UserControl
             // keeps the seek bar and playhead advancing again on the next Play.
             _timer.Start();
             _output.Play();
-            _play.Text = "Pause";
+            _play.Text = AppI18n.T("app.audio.pause");
             UpdatePosition();
         }
         catch (Exception ex)
         {
             // A half-initialized device or reader must not be reused by the next click.
             Stop();
-            _waveform.InfoText = (_infoText is null ? string.Empty : _infoText + "\n") + "Playback unavailable: " + ex.Message;
-            _play.Text = "Play";
+            _waveform.InfoText = (_infoText is null ? string.Empty : _infoText + "\n") +
+                AppI18n.T("app.audio.unavailable", ex.Message);
+            _play.Text = AppI18n.T("app.audio.play");
         }
     }
 
@@ -154,7 +155,7 @@ internal sealed class AudioViewer : UserControl
             BeginInvoke((Action)(() =>
             {
                 if (IsDisposed) return;
-                _play.Text = "Play";
+                _play.Text = AppI18n.T("app.audio.play");
                 if (_output?.PlaybackState == PlaybackState.Stopped) _timer.Stop();
                 UpdatePosition();
             }));
@@ -217,7 +218,7 @@ internal sealed class AudioViewer : UserControl
 
         _reader?.Dispose();
         _reader = null;
-        _play.Text = "Play";
+        _play.Text = AppI18n.T("app.audio.play");
         _seek.Value = 0;
         _pendingSeek = TimeSpan.Zero;
         _waveform.Position = 0;
@@ -343,7 +344,7 @@ internal sealed class AudioViewer : UserControl
             {
                 e.Graphics.Clear(BackColor);
                 using var empty = new SolidBrush(SystemColors.GrayText);
-                e.Graphics.DrawString("No waveform data", Font, empty,
+                e.Graphics.DrawString(AppI18n.T("app.audio.noWaveform"), Font, empty,
                     new PointF(12, Math.Max(2, Height / 2f - Font.Height / 2f)));
             }
             else

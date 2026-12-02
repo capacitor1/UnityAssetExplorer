@@ -41,6 +41,11 @@ internal sealed class PreviewContent : IDisposable
 
     public IPreviewImageSource? ImageSource { get; private init; }
 
+    /// <summary>
+    /// Set when the image is a volume: the viewer shows one depth slice and exposes a slice slider.
+    /// </summary>
+    public IPreviewVolumeSource? VolumeSource { get; private init; }
+
     public AudioPreviewData? Audio { get; private init; }
 
     public VideoPreviewData? Video { get; private init; }
@@ -54,7 +59,11 @@ internal sealed class PreviewContent : IDisposable
         new() { Kind = PreviewKind.Text, Document = document, Info = info, CorePreview = owner, OwnsDocument = ownsDocument };
 
     public static PreviewContent ImageContent(IPreviewImageSource image, string? info, AssetPreview owner) =>
-        new() { Kind = PreviewKind.Image, ImageSource = image, Info = info, CorePreview = owner };
+        new()
+        {
+            Kind = PreviewKind.Image, ImageSource = image, Info = info, CorePreview = owner,
+            VolumeSource = image as IPreviewVolumeSource,
+        };
 
     public static PreviewContent FontContent(FontPreviewData data, string name, string? info, AssetPreview owner) =>
         new() { Kind = PreviewKind.Font, Font = data, FontName = name, Info = info, CorePreview = owner };

@@ -39,6 +39,12 @@ public static class MeshLayoutHints
     public const string HasBh3VertexColorSkinning = "mesh.hasBh3VertexColorSkinning";
     /// <summary>A BH3 mesh-optimized boolean follows the two metrics floats.</summary>
     public const string HasBh3MeshOptimizedFlag = "mesh.hasBh3MeshOptimizedFlag";
+    /// <summary>A full-precision-vertex-position boolean follows the collision-mesh flags.</summary>
+    public const string HasFullPrecisionVertexPosition = "mesh.hasFullPrecisionVertexPosition";
+    /// <summary>A use-for-soft-body boolean and alignment follow the pack-skin middle field.</summary>
+    public const string HasUseForSoftBody = "mesh.hasUseForSoftBody";
+    /// <summary>An <c>m_IsStreamingMesh</c> boolean follows StreamingInfo (GI places it before).</summary>
+    public const string HasStreamingMeshFlagAfterStreamData = "mesh.hasStreamingMeshFlagAfterStreamData";
 }
 
 /// <summary>Submesh descriptor; FirstByte is a byte offset, not an index number.</summary>
@@ -184,6 +190,10 @@ public sealed partial class MeshView
             {
                 cursor.Skip(3); // m_CollisionMeshOnly / m_CollisionMeshBaked / m_CollisionMeshConvex
             }
+            if (hints?.GetBool(MeshLayoutHints.HasFullPrecisionVertexPosition) == true)
+            {
+                cursor.Skip(1); // m_FullPrecisionVertexPosition
+            }
         }
         cursor.Align(4);
         bool? packSkinData = null;
@@ -191,6 +201,11 @@ public sealed partial class MeshView
         {
             // A separately aligned middle field, before indexFormat and indexBufferSize.
             packSkinData = cursor.ReadBoolean();
+            cursor.Align(4);
+        }
+        if (hints?.GetBool(MeshLayoutHints.HasUseForSoftBody) == true)
+        {
+            cursor.Skip(1); // m_UseForSoftBody
             cursor.Align(4);
         }
         if (HasIndexFormat(version, compression))
@@ -283,6 +298,8 @@ public sealed partial class MeshView
             streamPath = cursor.ReadAlignedString();
             if (streamOffset < 0) throw new InvalidDataException($"Mesh '{name}' has a negative stream offset.");
         }
+        if (hints?.GetBool(MeshLayoutHints.HasStreamingMeshFlagAfterStreamData) == true)
+        { streamingMesh = cursor.ReadBoolean(); cursor.Align(4); }
         if (hints?.GetBool(MeshLayoutHints.HasBonesPerVertex) == true)
         {
             cursor.Skip(4); // m_BonesPerVertex

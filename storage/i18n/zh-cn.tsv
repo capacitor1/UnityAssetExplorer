@@ -1,0 +1,623 @@
+# UnityAssetExplorer language source
+# id: c2f7f4b2-6d3a-4c1e-9a77-5b2e8f0d4c61
+# name: 中文（简体）
+# version: 0.3.0
+# key	value (\n, \r, \t and \\ are escaped)
+app.about.description	AnimeStudio 的重写版，专注于随机访问源、惰性资源加载、按资源类型垂直切片和显式游戏配置。
+app.about.title	关于 UnityAssetExplorer
+app.about.version	版本 {0}  |  .NET {1}
+app.action.abort	中止
+app.action.copyName	复制名称
+app.action.copyPathId	复制 PathID
+app.action.customUnityVersion	自定义 Unity 版本...
+app.action.diagnostics	诊断...
+app.action.exportOptions	导出选项...
+app.action.exportSelectedAssets	导出选中资源
+app.action.exportSelectedDump	将选中资源导出为 Dump
+app.action.exportSelectedRaw	将选中资源导出为 Raw
+app.action.loadFile	加载文件
+app.action.loadFolder	加载文件夹
+app.action.reclaimMemory	回收内存
+app.action.reset	重置
+app.action.selectGame	选择游戏...
+app.action.selectUnityCnKey	选择 UnityCN Key
+app.advanced.cubism	Cubism L2D
+app.advanced.exportAll	全部导出
+app.advanced.exportSelectedMonoBehaviour	从选中的 MonoBehaviour 导出
+app.advanced.preferOriginal	优先使用现有 TextAsset
+app.advanced.spine	Spine
+app.audio.noWaveform	没有波形数据
+app.audio.pause	暂停
+app.audio.play	播放
+app.audio.stop	停止
+app.audio.unavailable	无法播放：{0}
+app.audio.volume	音量
+app.description.container	容器：
+app.description.dataOffset	数据偏移：
+app.description.file	文件：
+app.description.name	名称：
+app.description.pathId	PathID：
+app.description.shortName	{0} '{1}'
+app.description.shortNoName	{0}（pathId={1}）
+app.description.size	大小：
+app.description.target	目标平台：
+app.description.type	类型：
+app.description.typeTree	TypeTree：
+app.description.unity	Unity：
+app.diagnostics.assemblyScanFailed	Managed 程序集扫描失败：{0}
+app.diagnostics.at	位于
+app.diagnostics.cancelCallbackFailed	操作取消回调失败：{0}
+app.diagnostics.copy	复制
+app.diagnostics.detachFailed	无法分离部分绑定的会话：{0}
+app.diagnostics.exportComplete	导出完成
+app.diagnostics.exportDone	诊断报告已写入：\n{0}\n\n{1} 条发现，{2} 条跟踪事件。
+app.diagnostics.exportFailed	诊断报告写入失败：\n{0}
+app.diagnostics.exportFailedTitle	导出失败
+app.diagnostics.exportJson	导出 JSON...
+app.diagnostics.hierarchyBuildFailed	场景层级构建失败：{0}
+app.diagnostics.jsonFilter	JSON 报告|*.json|所有文件|*.*
+app.diagnostics.loadingFailed	加载失败：{0}
+app.diagnostics.message	消息
+app.diagnostics.presentationFailed	后台呈现失败：{0}
+app.diagnostics.previewReadFailed	预览显示读取失败：{0}
+app.diagnostics.selected	选中的诊断 / 跟踪
+app.diagnostics.severity	严重性
+app.diagnostics.thread	线程
+app.diagnostics.time	时间
+app.diagnostics.unobserved	未观察的任务异常：{0}
+app.dialog.diagnostics	诊断
+app.dialog.key	UnityCN Key
+app.dialog.keyRequired	需要 UnityCN Key
+app.dialog.selectGame	选择游戏
+app.dialog.selectKey	选择 UnityCN Key
+app.dialog.unityVersion	自定义 Unity 版本
+app.error.abortFirst	请先中止当前操作。
+app.error.browserName	无法读取资源浏览名称：{0}
+app.error.closeFailed	关闭失败
+app.error.keyRequiredPrompt	尚未选择 UnityCN Key。\n\n请在接下来打开的窗口中选择一个 Key。
+app.error.keyUnusable	所选 Key 不可用。
+app.error.loadInput	无法加载输入
+app.error.noAssetsSelected	没有选中资源。
+app.error.noUnityCnKey	尚未选择 UnityCN Key。
+app.error.openFirst	请先打开文件或文件夹。
+app.error.openGameFolder	请先打开游戏文件夹。
+app.error.resetFailed	重置失败
+app.error.sessionChanged	准备导出时已加载会话发生变化，请重试。
+app.error.unexpected	意外错误
+app.export.allAssets	全部资源
+app.export.canceled	导出已取消。
+app.export.done	导出完成：写入 {0}，重复 {1}，跳过 {2}，失败 {3}。
+app.export.exporting	[{0}/{1}] 正在导出...
+app.export.failed	导出失败
+app.export.failedDetail	导出完成，有 {0} 个失败。\n详情见“选项 > 调试 > 诊断...”。
+app.export.filteredAssets	筛选后的资源
+app.export.planning	[{0}/{1}] 正在规划输出名称{2}
+app.export.preparing	[{0}/{1}] 正在准备导出（{2}）...
+app.export.progress	[{0}/{1}] {2} MB/s（{3} EPS）{4}
+app.export.selectedAssets	选中的资源
+app.font.atlasMissing	位图字体图集缺失。
+app.font.background	背景...
+app.font.backgroundTip	选择预览背景色
+app.font.bold	粗体（仅嵌入字体）
+app.font.inputTip	输入任意文本测试字体
+app.font.italic	斜体（仅嵌入字体）
+app.font.larger	增大示例字号
+app.font.noFamily	嵌入字体不包含字体族。
+app.font.payloadBlock	字体负载超出分配块。
+app.font.resetTip	重置字号、样式和示例文本
+app.font.sampleLabel	示例文本：
+app.font.sampleText	天地玄黄 宇宙洪荒 0123456789
+app.font.smaller	减小示例字号
+app.font.title	字体
+app.font.titleWithName	字体：{0}
+app.font.underline	下划线（仅嵌入字体）
+app.hierarchy.addingRoots	正在添加 {0} 个场景根节点...
+app.hierarchy.building	正在构建场景层级...
+app.hierarchy.canceled	场景层级构建已取消（切换页签可重试）。
+app.hierarchy.children	正在链接子 Transform {0}/{1}
+app.hierarchy.cycles	正在检查层级链接 {0}/{1}
+app.hierarchy.failed	场景层级失败：{0}
+app.hierarchy.noMatch	没有层级节点匹配 '{0}'。
+app.hierarchy.parents	正在链接父 Transform {0}/{1}
+app.hierarchy.preparing	正在准备层级视图...
+app.hierarchy.reading	正在读取场景对象 {0}/{1}
+app.hierarchy.ready	场景层级：{0} 个根节点，{1} 个节点
+app.hierarchy.searchFailed	层级搜索失败：{0}
+app.hierarchy.selected	已选择层级节点 '{0}  [{1}]'。
+app.hierarchy.stillBuilding	层级仍在构建中。
+app.image.actual	实际大小
+app.image.channels	通道
+app.image.channelsLabel	通道：{0}
+app.image.copy	复制图像
+app.image.fit	适应窗口
+app.key.add	添加 Key...
+app.key.addTitle	添加 UnityCN Key
+app.key.badHex	Key 必须是 32 个十六进制字符。
+app.key.badLength	Key 为 {0} 字节；UnityCN 要求恰好 16 字节。
+app.key.current	当前 Key
+app.key.editHint	Key 是 16 字节 AES Key，写作 32 个十六进制字符。
+app.key.editTitle	编辑 UnityCN Key
+app.key.empty	UnityCN Key '{0}' 为空。
+app.key.enterName	请输入 Key 名称。
+app.key.hint	单击行可临时选择，双击编辑。确定后保存 Key 列表修改。
+app.key.key	Key
+app.key.listLoadFailed	UnityCN Key 列表加载失败：{0}
+app.key.listNull	UnityCN Key 列表为 null。
+app.key.notFound	UnityCN Key ID '{0}' 不在列表中。
+app.key.removeConfirm	移除 Key '{0}'？
+app.key.saveFailed	无法保存 UnityCN Key 列表：\n{0}
+app.key.unnamed	Key {0}
+app.language.fileVersion	版本 {0}
+app.language.loadWarnings	部分语言文件无法加载：\n{0}
+app.language.missing	未找到已保存的语言文件；正在使用默认语言。
+app.language.none	storage/i18n 中没有语言文件。
+app.language.restart	重启程序后语言将生效。
+app.language.tooNew	语言文件 '{0}' 面向版本 {1}，高于当前程序（{2}）。未知字段将被忽略。
+app.language.tooOld	语言文件 '{0}' 面向版本 {1}，低于当前程序（{2}）。部分翻译可能缺失并显示为 i.xxx。
+app.live2d.canceled	Live2D 导出已取消。
+app.live2d.done	Live2D 完成：{0} 个模型，{1} 个文件。
+app.live2d.failed	Live2D 导出失败
+app.live2d.noneAll	未找到 Live2D 模型。请打开整个游戏文件夹，以便同时加载 MonoScript 和场景文件。
+app.live2d.noneFound	未找到 Live2D 模型。
+app.live2d.noneSelected	选中的 MonoBehaviour 中没有 Live2D 模型。请选择 CubismModel 或其子组件。
+app.live2d.progress	Live2D {0}/{1} {2}
+app.live2d.scanningAll	正在扫描 Live2D 模型...
+app.live2d.scanningSelected	正在扫描选中的 Live2D MonoBehaviour...
+app.load.buildingCatalog	正在构建目录 {0}/{1}{2}
+app.load.classSummaries	类和类型摘要
+app.load.enriching	正在补充目录{0} {1}/{2}{3}
+app.load.finishingPreview	完成上一预览任务
+app.load.mapping	正在映射容器 {0}/{1}{2}
+app.load.opening	正在打开 {0}/{1}{2}
+app.load.preparingList	正在准备资源列表 {0}/{1}{2}
+app.load.readingNames	正在读取资源名称 {0}/{1}{2}
+app.load.releasingCache	释放上一会话缓存
+app.load.resolving	正在解析引用 {0}/{1}{2}
+app.load.waitingBinding	等待列表绑定
+app.map.notFound	当前构建旁未找到 UnityAssetExplorer.Map.exe。\n\n请构建解决方案或使用 publish.ps1 后重试。
+app.menu.about	关于
+app.menu.advancedExport	高级导出
+app.menu.debug	调试
+app.menu.displayAssetInfo	显示资源信息
+app.menu.export	导出
+app.menu.file	文件
+app.menu.filterType	筛选类型
+app.menu.language	语言
+app.menu.map	Map
+app.menu.options	选项
+app.menu.previewEnabled	启用预览
+app.menu.showUnsupported	显示不支持的资源类型
+app.model.failed	3D 预览失败：{0}
+app.model.noMesh	此模型没有可渲染网格。
+app.model.none	没有 3D 模型。
+app.options.animatorFbx	FBX 二进制
+app.options.animatorFormat	Animator 格式
+app.options.animatorGltf	glTF/GLB（默认）
+app.options.autoReclaim	自动回收
+app.options.bcAssetRipper	AssetRipper
+app.options.bcBackend	BCn 后端
+app.options.bcBuiltIn	内置（默认）
+app.options.bindAnimationClip	绑定 AnimationClip
+app.options.blockRollover	块滚动大小
+app.options.convertWav	转换为 WAV
+app.options.directory	目录
+app.options.error.byteCount	字节数必须是非负 64 位整数。
+app.options.error.cacheDir	缓存目录不能为空。
+app.options.error.grouping	请选择导出分组模式。
+app.options.error.parallelism	并行度必须是正整数，或 TPL 的 -1。
+app.options.error.readStreams	VFS 读取流数量必须是非负整数（0 表示复用块句柄）。
+app.options.error.rollover	VFS 滚动点必须为正数，它不是条目大小上限。
+app.options.error.writeLanes	VFS 写入通道数必须是正整数，它控制并发而非数据大小。
+app.options.glbTextures	GLB 纹理
+app.options.group.audio	AudioClip
+app.options.group.general	常规
+app.options.group.memory	内存
+app.options.group.models	模型
+app.options.group.textures	纹理
+app.options.group.vfs	VFS
+app.options.managedDir	Managed 目录
+app.options.preserveHdr	保留 HDR
+app.options.readStreams	读取流
+app.options.restoreTextSuffix	恢复 TextAsset 后缀
+app.options.selectCacheDirectory	选择临时缓存目录
+app.options.selectManagedFolder	选择 Managed 文件夹
+app.options.tab.cache	缓存
+app.options.tab.export	导出
+app.options.tab.general	常规
+app.options.texture3dDds	DDS
+app.options.texture3dFormat	Texture3D 格式
+app.options.texture3dKtx2	KTX2
+app.options.texturesEmbedded	嵌入 GLB
+app.options.texturesExternal	外部文件（默认）
+app.options.tip.aggressiveReclaim	激进回收行为。\n\n同时修剪 Windows working set\n适用于自动和手动“回收内存”\n失败不会中断程序
+app.options.tip.animatorFormat	Animator 导出格式。\n\n- glTF/GLB 为默认\n- FBX 二进制为可选项，使用随包原生导出器\n两者使用相同的 Unity 绑定姿势转换
+app.options.tip.audioWav	AudioClip 导出格式。\n\n关闭：保留原始编码负载，后缀跟随真实容器（FSB4/FSB5、ISOBMFF/MP4、WAV、Ogg、MP3）\n开启：使用托管 NAudio 将 FSB4/FSB5 转为 WAV\n不会打开音频设备
+app.options.tip.autoReclaim	大型操作后运行托管 GC。\n\n默认关闭以避免可见卡顿\n只做回收，不是缓存限制
+app.options.tip.bcBackend	BC1/BC3/BC4/BC5/BC7 解码器。\n\n- 内置：经过验证的 BCnEncoder.Net 默认实现\n- AssetRipper：用于对比的替代托管实现\nBC6H 始终使用内置 tone map 路径\n下次加载生效
+app.options.tip.bindClips	导出 Animator 时绑定 AnimationClip。\n\n默认关闭\n绑定只是便利层，不是 Unity Animator 资源的一部分
+app.options.tip.blockRollover	VFS 写入块滚动大小。\n\n更大的临时文件会拆成顺序块\n这是 I/O 策略，不是数据上限
+app.options.tip.cacheDirectory	临时解码数据缓存目录。\n\n缓存内容仅运行期存在\n不会跨会话复用
+app.options.tip.glbTextures	GLB 模型的纹理存储方式。\n\n- 外部：GLB 旁共享 PNG 文件（默认）\n- 嵌入：纹理数据写入 GLB 内部\n只改变打包方式，不影响解码质量
+app.options.tip.grouping	导出文件夹分组。\n\n- “按类型名”按 Unity 类型分组\n- “按容器路径”保留 bundle/容器布局\n- “按源文件名”将资源放在根输入文件名下\n- “平铺（不分组）”直接写入导出根目录
+app.options.tip.hdr	独立 Texture2D 的 HDR 输出策略。\n\n开启（默认）：RGBAHalf 与 ASTC HDR 导出为 Radiance .hdr\n关闭：导出为 8 位 PNG\nRadiance 只保存 RGB，不保留 alpha\n模型/Spine/Live2D 纹理负载保持 PNG\nRaw 导出不受影响\n下次加载生效
+app.options.tip.managedDir	用于 MonoBehaviour 布局和 MonoScript 源码的 Managed 程序集。\n\n程序集只以只读元数据/IL 打开\n不会执行游戏代码
+app.options.tip.parallelism	加载与导出工作线程数。\n\n正整数设置工作线程数\n-1 使用 TPL 自动 CPU 数量\n控制并发，不是数据或资源上限
+app.options.tip.readStreams	VFS 读取流数量。\n\n0 复用块句柄\n正值增加并行读取\n控制并发，不是资源大小上限
+app.options.tip.restore	恢复原始 TextAsset 后缀。\n\n已知后缀时使用资源名称\nRaw 导出始终保留原始字节
+app.options.tip.texture3dFormat	独立 Texture3D 导出容器。\n\n- DDS：带 DX10 头的 DirectX 体积纹理（默认）\n- KTX2：面向 Vulkan/OpenGL 工具链的 Khronos 容器\n两者都保留全部 mip 与切片\n24 位与 packed 16 位格式在 DDS 中使用 legacy mask
+app.options.tip.writeLanes	VFS 写入通道数。\n\n正并发数量\n不限制可写入的数据量
+app.options.title	加载与导出选项
+app.options.trimWorkingSet	修剪 working set
+app.options.writeLanes	写入通道
+app.preview.canceled	预览已取消。
+app.preview.disabled	预览已禁用。
+app.preview.dumpFailed	Dump 失败。
+app.preview.failed	预览失败。
+app.preview.failedWith	预览失败：{0}
+app.preview.loading	正在加载预览...
+app.preview.loadingClass	正在加载类布局...
+app.preview.loadingDump	正在加载序列化字段...
+app.preview.missingAudio	缺少音频预览数据。
+app.preview.missingFont	缺少字体预览数据。
+app.preview.missingImage	缺少预览图像源。
+app.preview.missingModel	缺少模型预览数据。
+app.preview.missingVideo	缺少视频预览数据。
+app.preview.noAudio	没有音频数据。
+app.preview.noDocument	未生成预览文档。
+app.preview.noImage	没有图像数据。
+app.preview.noModel	没有模型数据。
+app.preview.noVideo	没有视频数据。
+app.preview.openPrompt	打开文件或文件夹以开始。
+app.preview.preparing	正在准备预览...
+app.preview.selectAsset	选择要预览的资源。
+app.preview.selectForDump	选择资源以查看其序列化字段。
+app.profile.checked	已选
+app.profile.currentGame	当前游戏
+app.profile.hint	单击行进行临时选择，单击列标题排序。
+app.search.error.atCharacter	{0}（第 {1} 个字符）
+app.search.error.empty	搜索表达式为空。
+app.search.error.emptyFilterValue	筛选值不能为空。
+app.search.error.emptyQuote	带引号的搜索词不能为空。
+app.search.error.expectedFilterValue	应为筛选值。
+app.search.error.expectedTerm	应为搜索词。
+app.search.error.missingParen	缺少右括号 ')'。
+app.search.error.missingQuote	缺少结束引号。
+app.search.error.pathValue	path: 需要值。
+app.search.error.regex	正则表达式无效：{0}
+app.search.error.sizeValue	size: 值 '{0}' 不是非负字节数。
+app.search.error.typeValue	type: 需要值。
+app.search.error.unexpected	意外的 '{0}'。
+app.search.hierarchyPlaceholder	搜索层级（回车）
+app.search.invalidQuery	无效查询
+app.search.literalPlaceholder	搜索字面量（区分大小写）：名称、类型、容器或 PathID
+app.search.mode	搜索模式
+app.search.modeTooltip	搜索模式（点击切换）：\nC = 字面子串（区分大小写）\n* = 通配符（* 和 ?）匹配整个字段\nR = 正则表达式\n\n语法在所有模式下可用：size:>=56 type:Animator path:"assets/models/"\n空格 = AND，| = OR，括号改变优先级；空格和正则分组需加引号。
+app.search.regexPlaceholder	搜索正则；空格 AND，| OR，size/type/path；分组需加引号
+app.search.syntax	搜索语法：{0}
+app.search.wildcardPlaceholder	搜索通配符（* 和 ?）；空格 AND，| OR，size/type/path
+app.settings.loadFailed	配置 '{0}' 加载失败：{1}。正在使用默认值；可能已创建备份。
+app.settings.repaired	配置 '{0}' 包含无效字段。有效值已保留，无效值已重置为默认值，并已创建备份。
+app.spine.canceled	Spine 导出已取消。
+app.spine.done	Spine 完成：{0} 个模型，{1} 个文件。
+app.spine.failed	Spine 导出失败
+app.spine.noneAll	未找到 Spine 模型。请打开整个游戏文件夹，以便同时加载 SkeletonDataAsset、AtlasAsset 及其 TextAsset。
+app.spine.noneFound	未找到 Spine 模型。
+app.spine.noneSelected	选中的 MonoBehaviour 中没有 Spine 模型。请选择 SkeletonDataAsset。
+app.spine.progress	Spine {0}/{1} {2}
+app.spine.scanningAll	正在扫描 Spine 模型...
+app.spine.scanningSelected	正在扫描选中的 Spine MonoBehaviour...
+app.texture3d.sliceCount	共 {0} 个切片
+app.status.aborting	正在中止...
+app.status.assetsCount	{0} 个资源
+app.status.assetsShown	已显示 {1} 个资源中的 {0} 个
+app.status.canceling	正在取消...
+app.status.cnRequiresKey	Unity (CN) 需要 Key。
+app.status.diagnosticsCount	（{0} 条诊断）
+app.status.enumerating	正在枚举输入文件...
+app.status.exportOptionsUpdated	导出选项已更新。
+app.status.filterCanceled	筛选已取消。
+app.status.filterFailed	筛选/排序失败：{0}
+app.status.filtered	已筛选 {0} 个资源
+app.status.filteredProgress	已筛选 {0}/{1}
+app.status.filtering	正在筛选...
+app.status.filteringProgress	正在筛选 {0}/{1}
+app.status.keyCleared	UnityCN Key 已清除。
+app.status.keySelected	已选择 UnityCN Key：{0}
+app.status.keySelectedReload	已选择 UnityCN Key；重新加载文件后生效。
+app.status.loadCanceled	加载已取消。
+app.status.loaded	已完成加载：{0} 个文件、{1} 个资源{2}{3}
+app.status.loading	正在加载...
+app.status.managedFolderNone	未选择 Managed 程序集文件夹；回退到 TypeTree/Raw 数据。
+app.status.managedFolderSet	本次会话的 Managed 程序集文件夹：{0}
+app.status.memoryReclaimed	内存回收完成（彻底模式）。
+app.status.noKeyLoaded	未选择 UnityCN Key；未加载任何内容。
+app.status.noUnityFile	无法加载任何 Unity 文件。请查看“选项 > 调试 > 诊断...”。
+app.status.profileCn	已切换到 Unity (CN)；加载文件前请选择 UnityCN Key。
+app.status.profileFixedVersion	已切换到配置 {0}；Unity 版本固定为 {1}。
+app.status.profileSet	已切换到配置 {0}；重新加载文件后生效。
+app.status.ready	就绪
+app.status.reclaimingMemory	正在回收内存...
+app.status.settingsSaveFailed	无法保存设置：{0}
+app.status.sorted	已排序
+app.status.sorting	正在排序：{0} 次比较
+app.status.supportedShown	（已显示 {0} 个支持项）
+app.status.unityVersionAuto	Unity 版本：下次加载使用每个文件自身的版本。
+app.status.unityVersionFixed	Unity 版本由 {1} 固定为 {0}。
+app.status.unityVersionSet	Unity 版本已设为 {0}；下次加载生效。
+app.status.working	处理中...
+app.tab.assetList	资源列表
+app.tab.classes	资源类
+app.tab.dump	Dump
+app.tab.hierarchy	场景层级
+app.tab.preview	预览
+app.text.copy	复制
+app.text.selectAll	全选
+app.unityVersion.columnFiles	文件数
+app.unityVersion.columnVersion	Unity 版本
+app.unityVersion.error.format	请输入类似 2022.3.62f3 的 Unity 版本。
+app.unityVersion.error.majorMinor	Unity 主版本和次版本必须是数字整数。
+app.unityVersion.error.patch	Unity 补丁版本必须是数字整数。
+app.unityVersion.error.suffix	使用 major.minor.patch，后缀只能包含字母、数字、'.'、'-'、'_' 或 '+'。
+app.unityVersion.fixedHint	此游戏插件要求 Unity {0}。该值只读，并在每次加载时应用。
+app.unityVersion.hint	下次加载时应用到每个 SerializedFile；当前会话不会改变。\n留空则使用每个文件自身的版本。该值仅对本次程序会话有效，\n不会写入 settings.json。
+app.unityVersion.loaded	已加载的 Unity 版本
+app.unityVersion.loadedNone	已加载的 Unity 版本（尚未加载文件）
+app.unityVersion.nextLoad	下次加载使用的版本
+app.unityVersion.placeholder	自动（使用每个文件内存储的版本）
+app.unityVersion.required	所选游戏要求的版本
+app.unityVersion.useFile	使用文件版本
+app.video.failed	视频预览失败：{0}
+app.video.noDirectory	视频预览文件没有目录。
+common.all	全部
+common.browse	浏览...
+common.build	构建
+common.bytes	 字节
+common.cancel	取消
+common.classId	Class ID
+common.close	关闭
+common.complete	完整
+common.container	容器
+common.edit	编辑...
+common.errorUnexpected	意外错误
+common.exit	退出
+common.export	导出
+common.field	字段
+common.filterAll	所有类型|*.*
+common.grouping	分组
+common.hash	Hash
+common.id	ID
+common.incomplete	不完整
+common.mode	模式
+common.name	名称
+common.new	新
+common.newSize	新大小
+common.no	否
+common.noIncomplete	否（不完整）
+common.none	（无）
+common.ok	确定
+common.old	旧
+common.oldSize	旧大小
+common.outputFolder	输出文件夹
+common.parallelism	并行度
+common.pathId	PathID
+common.refresh	刷新
+common.relation	关系
+common.remove	移除
+common.reset	重置
+common.resetDefaults	恢复默认
+common.resolved	已解析
+common.search	搜索
+common.size	大小
+common.source	源文件
+common.status	状态
+common.type	类型
+common.typeTree	TypeTree
+common.unknown	<未知>
+common.unresolved	未解析
+common.value	值
+common.yes	是
+export.layout.byContainer	按容器路径
+export.layout.bySource	按源文件名
+export.layout.byType	按类型名
+export.layout.flat	平铺（不分组）
+export.mode.dump	Dump
+export.mode.export	导出
+export.mode.raw	Raw
+map.about.text	UnityAssetExplorer Map\n带定位、Hash 和引用图的离线资源快照。\n可比较两个 Map，或增量重建快照。\n\nMap 文件只含元数据：不含 Key，也不含资源负载字节。
+map.action.about	关于 Map
+map.action.buildMap	构建 Map...
+map.action.diffMaps	比较 Map...
+map.action.exportSelected	导出选中项
+map.action.exportSelectedLong	导出选中项...
+map.action.exportWithDependencies	导出并包含依赖
+map.action.exportWithDependenciesLong	导出选中项并包含依赖...
+map.action.locateSources	定位源文件...
+map.action.openMap	打开 Map...
+map.action.rebuild	重建
+map.action.rebuildMap	增量重建 Map...
+map.action.selectUnityCnKey	选择 UnityCN Key...
+map.action.validateSources	校验源文件...
+map.app.title	UnityAssetExplorer Map
+map.cli.help	UnityAssetExplorer Map\n\n  UnityAssetExplorer.Map.exe --open [map.uaemap]\n  UnityAssetExplorer.Map.exe --build [sourceRoot] [map.uaemap] [--plugin id] [--cnkey guid]\n\n不带参数时正常打开 Map 窗口。
+map.cli.unknownArgument	未知参数：{0}
+map.container.tooltip	{0}\n{1} 个对象 · {2} 字节
+map.detail.exportable	可导出
+map.detail.node	节点
+map.detail.nodeRange	节点范围
+map.detail.objectRange	对象范围
+map.detail.sha256	SHA-256
+map.detail.sourceRange	源范围
+map.dialog.baseMap	基准 Map
+map.dialog.baseMapInfo	{0} [{1}] · {2} · {3}
+map.dialog.buildHint	Map 文件包含元数据、源/资源 SHA-256、对象定位和引用图。\n不包含游戏 Key 或资源负载字节。
+map.dialog.buildMap	构建 Map
+map.dialog.diff	Map 比较
+map.dialog.exportFailedCount	导出完成，有 {0} 个失败。
+map.dialog.exportMap	导出 Map
+map.dialog.exportSelection	导出 Map 选中项
+map.dialog.gamePlugin	游戏插件
+map.dialog.key	UnityCN Key
+map.dialog.mapFile	Map 文件
+map.dialog.openMap	打开 Map
+map.dialog.outputMap	输出 Map
+map.dialog.plugin	Map 插件
+map.dialog.rebuildHint	未变源按相对路径、大小和 UTC mtime 从基准 Map 复制。\n变化、失败和新增源会重新索引；已删除源会被丢弃。\n输出必须是不同于基准 Map 的文件。
+map.dialog.rebuildMap	增量重建 Map
+map.dialog.saveMap	保存 Map
+map.dialog.saveRebuiltMap	保存重建后的 Map
+map.dialog.selectKey	选择 UnityCN Key
+map.dialog.selectKeyHint	从 storage/cnkeys.json 选择一个 Key。
+map.dialog.sourceRoot	源根目录
+map.dialog.sourceValidation	缺失：{0}\n大小变化：{1}\n\n请使用“定位源文件”指向当前游戏根目录，或重建 Map。
+map.dialog.unityCnKey	UnityCN Key
+map.dialog.validateSources	校验源文件
+map.diff.added	新增
+map.diff.allChanges	全部变化
+map.diff.canceled	比较已取消。
+map.diff.changed	已修改
+map.diff.compare	比较
+map.diff.comparingObjects	正在比较对象...
+map.diff.comparingSources	正在比较源文件...
+map.diff.comparingTypes	正在比较类型和容器...
+map.diff.complete	比较完成。
+map.diff.containers	容器
+map.diff.dataSize	数据大小
+map.diff.failed	比较失败。
+map.diff.legend	绿色 = 新增 · 红色 = 已移除 · 黄色 = 已修改。选择两个 Map 进行比较。
+map.diff.newBytes	新字节数
+map.diff.newCount	新数量
+map.diff.newHash	新 SHA-256
+map.diff.newMap	新 Map
+map.diff.newState	新状态
+map.diff.objects	对象
+map.diff.objectsAdded	新增对象
+map.diff.objectsChanged	修改对象
+map.diff.objectsCount	{0} 个对象
+map.diff.objectsRemoved	移除对象
+map.diff.oldBytes	旧字节数
+map.diff.oldCount	旧数量
+map.diff.oldHash	旧 SHA-256
+map.diff.oldMap	旧 Map
+map.diff.oldState	旧状态
+map.diff.queryFailed	对象差异查询失败：{0}
+map.diff.removed	已移除
+map.diff.same	相同
+map.diff.selectNew	请选择存在的新 Map 文件。
+map.diff.selectOld	请选择存在的旧 Map 文件。
+map.diff.show	显示
+map.diff.sources	源文件
+map.diff.sourcesAdded	新增源文件
+map.diff.sourcesChanged	修改源文件
+map.diff.sourcesRemoved	移除源文件
+map.diff.status	对象：新增 {0}、移除 {1}、修改 {2} · 源文件：新增 {3}、移除 {4}、修改 {5}
+map.diff.summary	摘要
+map.diff.types	类型
+map.error.baseMapMissing	基准 Map 不存在。
+map.error.formatUnsupported	当前构建不支持 Map 格式 {0}（支持 {1}）。
+map.error.keyRequired	此 Map 使用 Unity (CN)。请先选择 16 字节 UnityCN Key。
+map.error.keyRequired16	所选 Unity (CN) 插件需要 16 字节 UnityCN Key。
+map.error.keyRequiredExport	此 Map 使用 Unity (CN)；导出前请选择 16 字节 UnityCN Key。
+map.error.noMetadata	Map 没有元数据行。
+map.error.noObjectsSelected	未选择任何对象。
+map.error.objectsUnresolved	在选择性打开的源范围中未找到 {0} 个选中对象。首个：{1}
+map.error.openBaseMapFirst	请先打开要更新的 Map。
+map.error.outputSameAsBase	请选择不同于基准 Map 的输出文件。
+map.error.pluginNotImplemented	当前构建未实现 Map 插件 '{0}'。可浏览，但导出已禁用。
+map.error.pluginNotRebuildable	当前构建未实现 Map 插件 '{0}'，无法重建此 Map。
+map.error.rowsGone	选中的 Map 行已不存在。
+map.error.selectKey	请从 storage/cnkeys.json 选择 UnityCN Key。
+map.error.selectOutput	请选择输出 Map 文件。
+map.error.selectOutputFolder	请选择存在的输出文件夹。
+map.error.selectPlugin	请选择游戏插件。
+map.error.selectSourceRoot	请选择存在的源根目录。
+map.error.sourcesMissing	{0} 个 Map 源文件缺失或已移动。请先使用“定位源文件”。首个缺失：{1}
+map.export.includeDependencies	包含依赖
+map.export.selectedObjects	选中对象：{0}
+map.export.stage.exporting	正在导出...
+map.export.stage.planning	正在规划...
+map.filter.map	UnityAssetExplorer Map (*.uaemap)|*.uaemap|所有文件 (*.*)|*.*
+map.info.complete	完整
+map.info.created	创建时间（UTC）
+map.info.errors	错误
+map.info.files	SerializedFile
+map.info.formatVersion	格式版本
+map.info.gamePlugin	游戏插件
+map.info.hash	Hash
+map.info.mapFile	Map 文件
+map.info.objectBytes	对象字节数
+map.info.objects	对象
+map.info.references	引用
+map.info.rootPath	根路径
+map.info.sourceBytes	源字节数
+map.info.sources	源文件
+map.info.units	容器单元
+map.info.warnings	警告
+map.key.badHex	UnityCN Key '{0}' 不是有效的十六进制。
+map.key.badLength	UnityCN Key '{0}' 为 {1} 字节；需要 16 字节。
+map.key.listLoadFailed	UnityCN Key 列表加载失败：{0}
+map.key.noneSelected	尚未选择 UnityCN Key。
+map.key.notFound	UnityCN Key '{0}' 不在列表中。
+map.key.unnamed	未命名 Key
+map.language.fileVersion	版本 {0}
+map.language.loadWarnings	部分语言文件无法加载：\n{0}
+map.language.missing	未找到已保存的语言文件；正在使用默认语言。
+map.language.none	storage/map-i18n 中没有语言文件。
+map.language.restart	重启程序后语言将生效。
+map.language.tooNew	语言文件 '{0}' 面向版本 {1}，高于当前程序（{2}）。未知字段将被忽略。
+map.language.tooOld	语言文件 '{0}' 面向版本 {1}，低于当前程序（{2}）。部分翻译可能缺失并显示为 i.xxx。
+map.menu.file	文件
+map.menu.help	帮助
+map.menu.language	语言
+map.menu.options	选项
+map.menu.options.language	语言
+map.menu.view	视图
+map.plugin.standard	Unity（标准）
+map.progress.copying	正在复制未变源
+map.progress.hashing	正在哈希源文件
+map.progress.indexing	正在索引
+map.progress.resolving	正在解析引用
+map.progress.scanning	正在扫描源文件
+map.progress.writingSources	正在写入源文件
+map.search.label	搜索
+map.search.tooltip	搜索名称、容器或类型
+map.source.empty	空
+map.source.failed	失败
+map.source.indexed	已索引
+map.source.tooltip	{0}\n{1} 字节\nSHA-256 {2}
+map.status.buildCanceled	Map 构建已取消。
+map.status.buildFailed	Map 构建失败。
+map.status.building	正在构建 Map...
+map.status.built	Map 已构建：{0}
+map.status.canceling	正在取消当前操作...
+map.status.exportCanceled	导出已取消。
+map.status.exportDone	导出完成：写入 {0}，重复 {1}，跳过 {2}，失败 {3}。
+map.status.exportFailed	导出失败。
+map.status.exporting	正在导出...
+map.status.keyRequired	此 Map 需要 UnityCN Key。
+map.status.keySelected	UnityCN Key：{0}
+map.status.loaded	{0} [{1}] · {2} 个对象 · {3} · {4}
+map.status.objects	{0} 个对象
+map.status.objectsMatching	{0} 个对象匹配 '{1}'
+map.status.searchFailed	搜索失败：{0}
+map.status.selectObjects	请先选择一个或多个 Map 对象。
+map.status.selectedCount	已选 {0}
+map.status.sourceRoot	源根目录：{0}
+map.status.sourceValidation	源文件：{0} 个有效，{1} 个缺失，{2} 个大小变化
+map.status.sourceValidationCanceled	源文件校验已取消。
+map.status.sourceValidationFailed	源文件校验失败。
+map.status.start	打开或构建 Map。
+map.status.validatingSources	正在校验源文件...
+map.status.validatingSourcesCount	正在校验源文件... {0}/{1}
+map.tab.containers	容器
+map.tab.dependencies	依赖
+map.tab.details	详情
+map.tab.mapInfo	Map 信息
+map.tab.referencedBy	被引用
+map.tab.sources	源文件
+map.title.file	UnityAssetExplorer Map - {0}
+map.tree.allContainers	所有容器
+map.tree.allSources	所有源文件
+map.type.all	所有类型
+map.type.label	类型
+map.view.duplicates	仅显示重复 Hash
+map.view.orphans	仅显示孤立资源

@@ -12,6 +12,8 @@ namespace UnityAssetExplorer.Core.Assets.MeshRenderer;
 public static class MeshRendererLayoutHints
 {
     public const string OpaqueTrailerSize = "meshRenderer.opaqueTrailerSize";
+    /// <summary>A second mesh PPtr (<c>m_EnlightenVertexStream</c>) follows the additional streams.</summary>
+    public const string HasEnlightenVertexStream = "meshRenderer.hasEnlightenVertexStream";
 }
 
 public sealed class MeshRendererView
@@ -64,21 +66,26 @@ public sealed class MeshRendererView
         var cursor = new SourceCursor(source, 0, source.Length, order,
             bufferSize: (int)Math.Min(source.Length, 4096), cancellationToken: cancellationToken);
         var pptrSize = fileVersion >= 14 ? 12 : 8;
+        var hasEnlighten = version.AtLeast(2023, 2) ||
+            hints?.GetBool(MeshRendererLayoutHints.HasEnlightenVertexStream) == true;
         var renderer = RendererReader.Read(cursor, version, fileVersion, targetPlatform, hints,
-            (version.AtLeast(2023, 2) ? pptrSize * 2L : pptrSize) + trailerSize);
+            (hasEnlighten ? pptrSize * 2L : pptrSize) + trailerSize);
         var additional = PPtr.Read(ref cursor, fileVersion);
         // 2023.2+ always serializes m_EnlightenVertexStream. Some 2022.3 player builds
         // serialize the same trailing PPtr as well; accept it only when exactly one pointer
-        // (plus any explicitly declared opaque trailer) remains.
-        var enlighten = version.AtLeast(2023, 2)
+        // (plus any explicitly declared opaque trailer) remains, unless the TypeTree declares it.
+        var enlighten = hasEnlighten
             ? PPtr.Read(ref cursor, fileVersion)
             : cursor.Remaining == pptrSize + trailerSize
                 ? PPtr.Read(ref cursor, fileVersion)
                 : default;
-        if (cursor.Remaining != trailerSize)
+        var padding = cursor.Remaining - trailerSize;
+        if (padding is < 0 or > 3)
             throw new InvalidDataException($"MeshRenderer layout consumed {cursor.Position} of {cursor.Length} bytes; " +
                 $"expected exactly {trailerSize} declared opaque trailer bytes.");
         var trailer = trailerSize == 0 ? null : cursor.ReadSlice(trailerSize);
-        return new(renderer, additional, enlighten, trailer, cursor.Position);
+        var consumed = cursor.Position;
+        cursor.Skip(padding); // Unity's 4-byte object alignment, included in the serialized size
+        return new(renderer, additional, enlighten, trailer, consumed);
     }
 }

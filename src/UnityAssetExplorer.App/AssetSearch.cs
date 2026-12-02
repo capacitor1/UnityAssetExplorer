@@ -168,7 +168,7 @@ internal sealed class AssetSearchQuery
             }
             catch (ArgumentException ex)
             {
-                throw new SearchSyntaxException($"Invalid regular expression: {ex.Message}");
+                throw new SearchSyntaxException(AppI18n.T("app.search.error.regex", ex.Message));
             }
         }
     }
@@ -218,10 +218,10 @@ internal sealed class AssetSearchQuery
         public Node Parse()
         {
             SkipWhitespace();
-            if (AtEnd) throw Error("Search query is empty.");
+            if (AtEnd) throw Error(AppI18n.T("app.search.error.empty"));
             var root = ParseExpression();
             SkipWhitespace();
-            if (!AtEnd) throw Error($"Unexpected '{text[_position]}'.");
+            if (!AtEnd) throw Error(AppI18n.T("app.search.error.unexpected", text[_position]));
             return root;
         }
 
@@ -246,33 +246,33 @@ internal sealed class AssetSearchQuery
         private Node ParsePrimary()
         {
             SkipWhitespace();
-            if (AtEnd) throw Error("Expected a search term.");
+            if (AtEnd) throw Error(AppI18n.T("app.search.error.expectedTerm"));
             if (Match('('))
             {
                 var node = ParseExpression();
                 SkipWhitespace();
-                if (!Match(')')) throw Error("Missing closing ')'.");
+                if (!Match(')')) throw Error(AppI18n.T("app.search.error.missingParen"));
                 return node;
             }
             if (Current == '"')
             {
                 var quoted = ReadQuoted();
-                if (quoted.Length == 0) throw Error("Quoted search term cannot be empty.");
+                if (quoted.Length == 0) throw Error(AppI18n.T("app.search.error.emptyQuote"));
                 return new TextNode(mode, quoted);
             }
             if (TryKeyword("size:", out var sizeValue)) return ParseSize(sizeValue);
             if (TryKeyword("type:", out var typeValue))
             {
-                if (typeValue.Length == 0) throw Error("type: requires a value.");
+                if (typeValue.Length == 0) throw Error(AppI18n.T("app.search.error.typeValue"));
                 return new TypeNode(typeValue);
             }
             if (TryKeyword("path:", out var pathValue))
             {
-                if (pathValue.Length == 0) throw Error("path: requires a value.");
+                if (pathValue.Length == 0) throw Error(AppI18n.T("app.search.error.pathValue"));
                 return new PathNode(pathValue);
             }
             var token = ReadBareToken();
-            if (token.Length == 0) throw Error("Expected a search term.");
+            if (token.Length == 0) throw Error(AppI18n.T("app.search.error.expectedTerm"));
             return new TextNode(mode, token);
         }
 
@@ -305,7 +305,7 @@ internal sealed class AssetSearchQuery
                 numberText = value[1..];
             }
             if (!long.TryParse(numberText, NumberStyles.None, CultureInfo.InvariantCulture, out var size) || size < 0)
-                throw Error($"size: value '{value}' is not a non-negative byte count.");
+                throw Error(AppI18n.T("app.search.error.sizeValue", value));
             return new SizeNode(op, size);
         }
 
@@ -326,18 +326,18 @@ internal sealed class AssetSearchQuery
         private string ReadValue()
         {
             SkipWhitespace();
-            if (AtEnd) throw Error("Expected a filter value.");
+            if (AtEnd) throw Error(AppI18n.T("app.search.error.expectedFilterValue"));
             if (Current == '"')
             {
                 var quoted = ReadQuoted();
-                if (quoted.Length == 0) throw Error("Filter value cannot be empty.");
+                if (quoted.Length == 0) throw Error(AppI18n.T("app.search.error.emptyFilterValue"));
                 return quoted;
             }
-            if (Current is '|' or '(' or ')') throw Error("Expected a filter value.");
+            if (Current is '|' or '(' or ')') throw Error(AppI18n.T("app.search.error.expectedFilterValue"));
             var start = _position;
             while (!AtEnd && !char.IsWhiteSpace(Current) && Current is not ('|' or '(' or ')'))
                 _position++;
-            if (_position == start) throw Error("Expected a filter value.");
+            if (_position == start) throw Error(AppI18n.T("app.search.error.expectedFilterValue"));
             return text[start.._position];
         }
 
@@ -365,7 +365,7 @@ internal sealed class AssetSearchQuery
                 }
                 builder.Append(c);
             }
-            throw Error("Missing closing quote.");
+            throw Error(AppI18n.T("app.search.error.missingQuote"));
         }
 
         private bool Match(char value)
@@ -387,7 +387,7 @@ internal sealed class AssetSearchQuery
         private char Current => text[_position];
 
         private SearchSyntaxException Error(string message)
-            => new($"{message} (at character {_position + 1})");
+            => new(AppI18n.T("app.search.error.atCharacter", message, _position + 1));
     }
 
     private sealed class SearchSyntaxException(string message) : Exception(message);

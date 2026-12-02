@@ -21,7 +21,9 @@ public sealed class ShaderView
         IRandomAccessSource? assetGuid = null, long? assetLocalIdentifier = null,
         IReadOnlyList<ShaderPlatformInfoTable>? platformInfoTables = null, bool bigEndian = false,
         string? streamingBlobPath = null, long streamingBlobOffset = 0,
-        long streamingBlobSize = 0, IReadOnlyList<byte[]>? streamingProgramTableBytes = null)
+        long streamingBlobSize = 0, IReadOnlyList<byte[]>? streamingProgramTableBytes = null,
+        IReadOnlyList<IRandomAccessSource>? compressedProgramDictionaries = null,
+        IReadOnlyList<ShaderProgramBlobCompression>? compressedProgramCodecs = null)
     {
         _objectSource = source;
         _script = script;
@@ -44,6 +46,8 @@ public sealed class ShaderView
         StreamingProgramBlobOffset = streamingBlobOffset;
         StreamingProgramBlobSize = streamingBlobSize;
         StreamingProgramTableBytes = streamingProgramTableBytes ?? [];
+        CompressedProgramDictionaries = compressedProgramDictionaries ?? [];
+        CompressedProgramCodecs = compressedProgramCodecs ?? [];
     }
 
     public string Name { get; }
@@ -70,6 +74,12 @@ public sealed class ShaderView
     internal long StreamingProgramBlobSize { get; }
     /// <summary>Per-platform subprogram tables stored in the object instead of the decompressed blob.</summary>
     internal IReadOnlyList<byte[]> StreamingProgramTableBytes { get; }
+
+    /// <summary>Per-platform preset dictionaries for the compressed program segments; may be empty.</summary>
+    internal IReadOnlyList<IRandomAccessSource> CompressedProgramDictionaries { get; }
+
+    /// <summary>Per-platform program segment codecs declared by the shader's compression metadata.</summary>
+    internal IReadOnlyList<ShaderProgramBlobCompression> CompressedProgramCodecs { get; }
     internal IRandomAccessSource? ScriptSource => _script;
     /// <summary>Byte order of the declaring file; GPU program records inside blobs follow it.</summary>
     internal bool IsBigEndian { get; }
@@ -149,6 +159,8 @@ public sealed class ShaderView
         {
             UncompressedBlob = options.UncompressedBlob || hints.GetBool(ShaderLayoutHints.HasUncompressedBlob),
             BlobDataBlocksAfterSentinel = options.BlobDataBlocksAfterSentinel || hints.GetBool(ShaderLayoutHints.HasBlobDataBlocksAfterSentinel),
+            HasCompressedProgramMetadata = options.HasCompressedProgramMetadata ||
+                hints.GetBool(ShaderLayoutHints.HasCompressedProgramMetadata),
             SplitKeywordIndices = options.SplitKeywordIndices || hints.GetBool("shader.splitKeywordIndices"),
             HasAdditionalBlobFlag = options.HasAdditionalBlobFlag || hints.GetBool("shader.hasAdditionalBlobFlag"),
             HasProgramHash = options.HasProgramHash || hints.GetBool("shader.hasProgramHash"),
@@ -209,6 +221,8 @@ public sealed class ShaderView
                 HasPlatformInfos = options.HasPlatformInfos || entry.HasTypeField("m_PlatformInfos"),
                 HasExternalBlobPrefix = options.HasExternalBlobPrefix ||
                     entry.HasTypeField("m_UseExternalBlobs") || entry.HasTypeField("m_SubShaderBinaryDataLODs"),
+                HasCompressedProgramMetadata = options.HasCompressedProgramMetadata ||
+                    entry.HasTypeField("compressDictionaries"),
             };
         }
         return options;
@@ -315,6 +329,8 @@ public sealed class ShaderView
         IRandomAccessSource compressedBlob;
         ShaderPlatformInfo[] platformInfo;
         IReadOnlyList<ShaderPlatformInfoTable> platformTables = [];
+        IRandomAccessSource[] compressedProgramDictionaries = [];
+        ShaderProgramBlobCompression[] compressedProgramCodecs = [];
         if (options.HasPlatformInfos)
         {
             var tableCount = reader.Count("platform info tables", 16);
@@ -353,6 +369,12 @@ public sealed class ShaderView
                 compressedBlob.ReadExactly(0, marker);
                 if (System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(marker) == -1)
                     compressedBlob = ReadBlob(reader, source, "blob data blocks");
+            }
+            if (options.HasCompressedProgramMetadata)
+            {
+                var (dictionaries, codecs) = ReadCompressedProgramMetadata(reader, platformIds.Length);
+                compressedProgramDictionaries = dictionaries;
+                compressedProgramCodecs = codecs;
             }
             if (offsets.Length == 0 && compressed.Length == 0 && decompressed.Length == 0 &&
                 compressedBlob.Length == 0 && lodBlobs.Length != 0)
@@ -428,7 +450,63 @@ public sealed class ShaderView
         return new(source, version, options, string.IsNullOrEmpty(parsed.Name) ? name : parsed.Name,
             parsed, null, null, compressedBlob, platformInfo, reader.Position, lodBlobs, opaqueFooter, assetGuid, assetLocalIdentifier,
             platformTables, bigEndian, streamingBlob?.Path, streamingBlob?.Offset ?? 0,
-            streamingBlob?.Size ?? 0, streamingTables);
+            streamingBlob?.Size ?? 0, streamingTables, compressedProgramDictionaries, compressedProgramCodecs);
+    }
+
+    /// <summary>
+    /// Consumes the compression-metadata collections that precede the stage counts in the flat
+    /// tail and captures what the program segments need to decode. Each inner array is
+    /// length-prefixed and 4-byte aligned, matching the TypeTree's alignment flags:
+    /// per-platform dictionaries, per-platform masks, one codec byte per platform, and one
+    /// 16-byte hash per compressed blob. Non-empty masks are rejected because their per-segment
+    /// meaning is not implemented; no sample declares one.
+    /// </summary>
+    private static (IRandomAccessSource[] Dictionaries, ShaderProgramBlobCompression[] Codecs)
+        ReadCompressedProgramMetadata(ShaderReader reader, int platformCount)
+    {
+        var dictionaries = new IRandomAccessSource[platformCount];
+        var dictionaryCount = reader.Count("compress dictionaries", 4);
+        if (dictionaryCount != platformCount)
+            throw new InvalidDataException(
+                $"Shader declares {dictionaryCount} compression dictionaries for {platformCount} platforms.");
+        for (var i = 0; i < dictionaryCount; i++)
+        {
+            var length = reader.Count("compress dictionary", 1);
+            dictionaries[i] = reader.ReadSlice(length);
+            reader.Align();
+        }
+        var maskCount = reader.Count("compress masks", 4);
+        if (maskCount != platformCount)
+            throw new InvalidDataException(
+                $"Shader declares {maskCount} compression masks for {platformCount} platforms.");
+        for (var i = 0; i < maskCount; i++)
+        {
+            var count = reader.Count("compress mask", 8);
+            if (count != 0)
+                throw new NotSupportedException(
+                    "Shader compression masks are not implemented; use Export/Raw to preserve the program bytes.");
+            reader.Skip((long)count * 8);
+            reader.Align();
+        }
+        var codecCount = reader.Count("compress codecs", 1);
+        if (codecCount != platformCount)
+            throw new InvalidDataException(
+                $"Shader declares {codecCount} compression codecs for {platformCount} platforms.");
+        var codecs = new ShaderProgramBlobCompression[platformCount];
+        for (var i = 0; i < codecs.Length; i++)
+        {
+            var value = unchecked((sbyte)reader.Byte());
+            codecs[i] = value switch
+            {
+                (sbyte)ShaderProgramBlobCompression.Lz4 => ShaderProgramBlobCompression.Lz4,
+                (sbyte)ShaderProgramBlobCompression.Zstd => ShaderProgramBlobCompression.Zstd,
+                _ => throw new NotSupportedException(
+                    $"Shader compression codec {value} is not implemented; use Export/Raw to preserve the program bytes."),
+            };
+        }
+        reader.Align();
+        reader.SkipArray("compressed content hashes", 16, align: true);
+        return (dictionaries, codecs);
     }
 
     /// <summary>

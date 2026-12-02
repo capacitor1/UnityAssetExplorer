@@ -1,14 +1,27 @@
 // IndexObject field/name associations: AnimeStudio/Classes/IndexObject.cs and Studio.cs (MIT).
+// Shared by HoYoverse game plugins; the map key encoding is a per-game fact supplied by the plugin.
+using System.Globalization;
 using UnityAssetExplorer.Core.Assets.Common;
 using UnityAssetExplorer.Core.Diagnostics;
 using UnityAssetExplorer.Core.IO.Buffers;
 using UnityAssetExplorer.Core.Session;
 
-namespace UnityAssetExplorer.Core.Games.Genshin.Assets;
+namespace UnityAssetExplorer.Core.Games.Hoyoverse.Assets;
 
-internal sealed class IndexObjectEnricher : IFileCatalogEnricher
+/// <summary>Physical encoding of each IndexObject map key.</summary>
+public enum IndexObjectNameFormat
 {
-    public string Name => "gi-live.index-object-names";
+    /// <summary>Unity aligned string (GI Live and other HoYoverse titles).</summary>
+    AlignedString,
+    /// <summary>Plain UInt32 printed as eight lowercase hexadecimal digits (Petit Planet).</summary>
+    HexUInt32,
+}
+
+internal sealed class HoyoIndexObjectEnricher(int indexObjectClassId, IndexObjectNameFormat nameFormat)
+    : IFileCatalogEnricher
+{
+    public string Name => "hoyoverse.index-object-names";
+
     public void Apply(AssetCatalog catalog, DiagnosticBag diagnostics, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(catalog);
@@ -28,7 +41,7 @@ internal sealed class IndexObjectEnricher : IFileCatalogEnricher
         ArgumentNullException.ThrowIfNull(file);
         var recovered = new List<CatalogAssetName>();
         var diagnostics = new List<Diagnostic>();
-        foreach (var index in catalog.OfClass(GenshinSerializedFilePolicy.IndexObjectClassId, file))
+        foreach (var index in catalog.OfClass(indexObjectClassId, file))
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -45,11 +58,16 @@ internal sealed class IndexObjectEnricher : IFileCatalogEnricher
                 }
 
                 cursor.ReadAlignedString();
-                var count = cursor.ReadCount(4 + (version < 14 ? 8 : 12) + 8);
+                var entryStride = 4 + (version < 14 ? 8 : 12) + 8;
+                var count = cursor.ReadCount(entryStride);
                 var names = new List<CatalogAssetName>(count);
                 for (var i = 0; i < count; i++)
                 {
-                    var name = cursor.ReadAlignedString(); var pointer = PPtr.Read(ref cursor, version); _ = cursor.ReadUInt64();
+                    var name = nameFormat == IndexObjectNameFormat.HexUInt32
+                        ? cursor.ReadUInt32().ToString("x8", CultureInfo.InvariantCulture)
+                        : cursor.ReadAlignedString();
+                    var pointer = PPtr.Read(ref cursor, version);
+                    _ = cursor.ReadUInt64();
                     var target = catalog.Resolve(pointer, index.File);
                     if (target is not null && name.Length != 0) names.Add(new(target, name));
                 }
@@ -66,3 +84,4 @@ internal sealed class IndexObjectEnricher : IFileCatalogEnricher
         return new(recovered, diagnostics);
     }
 }
+

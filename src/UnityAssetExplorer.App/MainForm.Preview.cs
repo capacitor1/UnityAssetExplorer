@@ -18,14 +18,14 @@ public sealed partial class MainForm
         var dump = _rightTabs.SelectedTab == _dumpPage;
         if (!_previewEnabled && !dump)
         {
-            ShowPreviewMessage("Preview disabled.", AssetDescription.ShortLabel(entry));
+            ShowPreviewMessage(AppI18n.T("app.preview.disabled"), AssetDescription.ShortLabel(entry));
             return;
         }
 
         var service = _previewService;
         if (service is null)
         {
-            ShowPreviewMessage("Open a file or folder to begin.");
+            ShowPreviewMessage(AppI18n.T("app.preview.openPrompt"));
             return;
         }
 
@@ -38,14 +38,14 @@ public sealed partial class MainForm
         var generation = ++_previewGeneration;
         if (dump)
         {
-            ShowDumpMessage("Loading serialized fields...");
+            ShowDumpMessage(AppI18n.T("app.preview.loadingDump"));
             TrackPresentation(LoadPreviewAsync(service, entry, dump, generation, token, null));
             return;
         }
 
-        ShowPreviewMessage("Loading preview...", AssetDescription.ShortLabel(entry));
+        ShowPreviewMessage(AppI18n.T("app.preview.loading"), AssetDescription.ShortLabel(entry));
         _previewProgressBar.Value = 0;
-        _previewProgressLabel.Text = "Preparing preview...";
+        _previewProgressLabel.Text = AppI18n.T("app.preview.preparing");
         _previewProgressPanel.Visible = true;
         var progress = new Progress<PreviewProgress>(value =>
         {
@@ -109,17 +109,32 @@ public sealed partial class MainForm
                     var source = content.ImageSource;
                     if (source is null)
                     {
-                        ShowPreviewMessage("No image data.");
+                        ShowPreviewMessage(AppI18n.T("app.preview.noImage"));
                         return;
                     }
 
                     _textViewer.Clear();
                     _fontView.Clear();
                     ClearInteractiveViewers();
+                    if (content.VolumeSource is { } volume)
+                    {
+                        // A volume shows one depth slice plus a slice slider instead of a filmstrip.
+                        _imageViewer.SetSource(null);
+                        _volumeViewer.SetVolume(volume, _displayAssetInfo ? content.Info : null);
+                        _previewMessage.Visible = false;
+                        _imageViewer.Visible = false;
+                        _textViewer.Visible = false;
+                        _fontView.Visible = false;
+                        _volumeViewer.Visible = true;
+                        break;
+                    }
+
+                    _volumeViewer.Clear();
                     _imageViewer.SetSource(source);
                     _previewMessage.Visible = false;
                     _textViewer.Visible = false;
                     _fontView.Visible = false;
+                    _volumeViewer.Visible = false;
                     _imageViewer.Visible = true;
                     break;
                 }
@@ -157,7 +172,7 @@ public sealed partial class MainForm
 
                 case PreviewKind.Audio:
                 {
-                    if (content.Audio is null) { ShowPreviewMessage("No audio data."); return; }
+                    if (content.Audio is null) { ShowPreviewMessage(AppI18n.T("app.preview.noAudio")); return; }
                     _imageViewer.SetSource(null); _textViewer.Clear(); _fontView.Clear();
                     _modelViewer.Clear(); _videoViewer.Clear();
                     _audioViewer.SetAudio(content.Audio, _displayAssetInfo ? content.Info : null);
@@ -170,7 +185,7 @@ public sealed partial class MainForm
 
                 case PreviewKind.Video:
                 {
-                    if (content.Video is null) { ShowPreviewMessage("No video data."); return; }
+                    if (content.Video is null) { ShowPreviewMessage(AppI18n.T("app.preview.noVideo")); return; }
                     _imageViewer.SetSource(null); _textViewer.Clear(); _fontView.Clear();
                     _modelViewer.Clear(); _audioViewer.Clear();
                     _videoViewer.Visible = true;
@@ -183,7 +198,7 @@ public sealed partial class MainForm
 
                 case PreviewKind.Model:
                 {
-                    if (content.Model is null) { ShowPreviewMessage("No model data."); return; }
+                    if (content.Model is null) { ShowPreviewMessage(AppI18n.T("app.preview.noModel")); return; }
                     _imageViewer.SetSource(null); _textViewer.Clear(); _fontView.Clear();
                     _audioViewer.Clear(); _videoViewer.Clear();
                     _modelViewer.SetScene(content.Model);
@@ -195,7 +210,7 @@ public sealed partial class MainForm
                 }
 
                 case PreviewKind.Failure:
-                    ShowPreviewMessage(content.FailureMessage ?? "Preview failed.");
+                    ShowPreviewMessage(content.FailureMessage ?? AppI18n.T("app.preview.failed"));
                     break;
             }
 
@@ -221,9 +236,11 @@ public sealed partial class MainForm
     {
         ClearPreviewContent();
         _imageViewer.SetSource(null);
+        _volumeViewer.Clear();
         _textViewer.Clear();
         _fontView.Clear();
         _imageViewer.Visible = false;
+        _volumeViewer.Visible = false;
         _textViewer.Visible = false;
         _fontView.Visible = false;
         ClearInteractiveViewers();
@@ -247,7 +264,7 @@ public sealed partial class MainForm
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or
             NotSupportedException or OverflowException or InvalidOperationException or ObjectDisposedException)
         {
-            _hostDiagnostics.Warning("Managed assembly scan failed: " + ex.Message, exception: ex);
+            _hostDiagnostics.Warning(AppI18n.T("app.diagnostics.assemblyScanFailed", ex.Message), exception: ex);
             return;
         }
 
@@ -275,12 +292,12 @@ public sealed partial class MainForm
         {
             _settings.AssemblyDirectory = dialog.SelectedPath;
             SaveSettings();
-            _statusLabel.Text = "Managed assembly folder set for this session: " + dialog.SelectedPath;
+            _statusLabel.Text = AppI18n.T("app.status.managedFolderSet", dialog.SelectedPath);
         }
         else
         {
             _managedAssemblyPromptDeclined = true;
-            _statusLabel.Text = "No Managed assembly folder selected; falling back to TypeTree/raw data.";
+            _statusLabel.Text = AppI18n.T("app.status.managedFolderNone");
         }
     }
 
@@ -305,9 +322,11 @@ public sealed partial class MainForm
         _modelViewer.Clear();
         _audioViewer.Clear();
         _videoViewer.Clear();
+        _volumeViewer.Clear();
         _modelViewer.Visible = false;
         _audioViewer.Visible = false;
         _videoViewer.Visible = false;
+        _volumeViewer.Visible = false;
     }
 
     /// <summary>Draws asset information over the preview surface, like AnimeStudio's overlay label.</summary>
@@ -316,6 +335,7 @@ public sealed partial class MainForm
         _previewInfoText = info;
         var text = _displayAssetInfo ? info : null;
         _imageViewer.InfoText = text;
+        _volumeViewer.InfoText = text;
         _audioViewer.SetInfoText(text);
         // Text/other text-only previews render the same overlay area; an info panel there only
         // obscures the first lines. AnimeStudio only shows it for image previews.
@@ -326,7 +346,7 @@ public sealed partial class MainForm
     private void ClearPreview()
     {
         CancelPreview();
-        ShowPreviewMessage("Select an asset to preview.");
+        ShowPreviewMessage(AppI18n.T("app.preview.selectAsset"));
     }
 
     private void ClearPreviewContent()
@@ -344,7 +364,7 @@ public sealed partial class MainForm
     private void RetireContent(PreviewContent content)
     {
         var idle = Task.WhenAll(_imageViewer.WhenIdleAsync(), _textViewer.WhenIdleAsync(),
-            _videoViewer.WhenIdleAsync());
+            _videoViewer.WhenIdleAsync(), _volumeViewer.WhenIdleAsync());
         TrackPresentation(ReleaseContentAsync(content, idle));
     }
 
@@ -368,16 +388,16 @@ public sealed partial class MainForm
         if (IsDisposed || _closing) return;
         var entry = _lastSelectedEntry;
         _session?.Diagnostics.Add(new(Core.Diagnostics.DiagnosticSeverity.Error,
-            $"Preview display read failed: {exception.Message}", entry?.File.DisplayPath,
+            AppI18n.T("app.diagnostics.previewReadFailed", exception.Message), entry?.File.DisplayPath,
             entry?.Info.DataOffset ?? -1, entry?.PathId, exception));
-        _statusLabel.Text = "Preview failed: " + exception.Message;
+        _statusLabel.Text = AppI18n.T("app.preview.failedWith", exception.Message);
     }
 
     private void UpdateDump(AssetEntry? entry)
     {
         if (entry is null)
         {
-            ShowDumpMessage("Select an asset to view its serialized fields.");
+            ShowDumpMessage(AppI18n.T("app.preview.selectForDump"));
             return;
         }
         // Refresh the visible Dump tab after an export without disturbing an inactive tab.
@@ -388,7 +408,7 @@ public sealed partial class MainForm
     {
         if (content.Kind == PreviewKind.Failure)
         {
-            ShowDumpMessage(content.FailureMessage ?? "Dump failed.");
+            ShowDumpMessage(content.FailureMessage ?? AppI18n.T("app.preview.dumpFailed"));
             content.Dispose(); return;
         }
         var previous = _currentDump;

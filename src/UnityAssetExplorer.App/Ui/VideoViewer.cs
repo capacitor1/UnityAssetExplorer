@@ -91,7 +91,7 @@ internal sealed class VideoViewer : UserControl
             }
 
             var directory = Path.GetDirectoryName(path)
-                ?? throw new InvalidDataException("Video preview file has no directory.");
+                ?? throw new InvalidDataException(AppI18n.T("app.video.noDirectory"));
             var viewer = Path.Combine(directory, ViewerFile);
             var page = BuildPage(Uri.EscapeDataString(Path.GetFileName(path)));
             // The viewer page is tiny; keep the file write off the UI thread anyway.
@@ -112,7 +112,7 @@ internal sealed class VideoViewer : UserControl
         catch (Exception ex)
         {
             completion.TrySetResult();
-            if (!IsDisposed && generation == _generation) ShowError("Video preview failed: " + ex.Message);
+            if (!IsDisposed && generation == _generation) ShowError(AppI18n.T("app.video.failed", ex.Message));
         }
     }
 

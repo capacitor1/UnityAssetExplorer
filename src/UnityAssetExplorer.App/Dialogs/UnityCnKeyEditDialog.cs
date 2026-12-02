@@ -33,15 +33,15 @@ internal sealed class UnityCnKeyEditDialog : Form
         root.RowStyles.Add(new(SizeType.Percent, 100));
         root.RowStyles.Add(new(SizeType.Absolute, 46));
 
-        var nameLabel = new Label { Text = "Name", AutoSize = true, Anchor = AnchorStyles.Left };
+        var nameLabel = new Label { Text = AppI18n.T("common.name"), AutoSize = true, Anchor = AnchorStyles.Left };
         _name = new TextBox { Dock = DockStyle.Fill, Text = name, Margin = new Padding(0, 4, 0, 4) };
 
-        var keyLabel = new Label { Text = "Key", AutoSize = true, Anchor = AnchorStyles.Left };
+        var keyLabel = new Label { Text = AppI18n.T("app.key.key"), AutoSize = true, Anchor = AnchorStyles.Left };
         _key = new TextBox { Dock = DockStyle.Fill, Text = key, Margin = new Padding(0, 4, 0, 4) };
 
         var hint = new Label
         {
-            Text = "The key is the 16-byte AES key written as 32 hexadecimal characters.",
+            Text = AppI18n.T("app.key.editHint"),
             AutoSize = false,
             Dock = DockStyle.Fill,
             ForeColor = SystemColors.GrayText,
@@ -58,12 +58,12 @@ internal sealed class UnityCnKeyEditDialog : Form
         };
         var cancel = new Button
         {
-            Text = "Cancel",
+            Text = AppI18n.T("common.cancel"),
             Size = new Size(88, 30),
             Margin = Padding.Empty,
             DialogResult = DialogResult.Cancel,
         };
-        var ok = new Button { Text = "OK", Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
+        var ok = new Button { Text = AppI18n.T("common.ok"), Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
         ok.Click += OnOk;
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
@@ -91,7 +91,7 @@ internal sealed class UnityCnKeyEditDialog : Form
     {
         if (string.IsNullOrWhiteSpace(_name.Text))
         {
-            MessageBox.Show(this, "Enter a name for the key.", "UnityCN key",
+            MessageBox.Show(this, AppI18n.T("app.key.enterName"), AppI18n.T("app.dialog.key"),
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _name.Focus();
             return;
@@ -102,15 +102,15 @@ internal sealed class UnityCnKeyEditDialog : Form
             var bytes = Convert.FromHexString(_key.Text.Trim());
             if (bytes.Length != 16)
             {
-                MessageBox.Show(this, $"The key is {bytes.Length} bytes; UnityCN requires exactly 16.",
-                    "UnityCN key", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, AppI18n.T("app.key.badLength", bytes.Length),
+                    AppI18n.T("app.dialog.key"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _key.Focus();
                 return;
             }
         }
         catch (FormatException)
         {
-            MessageBox.Show(this, "The key must be 32 hexadecimal characters.", "UnityCN key",
+            MessageBox.Show(this, AppI18n.T("app.key.badHex"), AppI18n.T("app.dialog.key"),
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _key.Focus();
             return;

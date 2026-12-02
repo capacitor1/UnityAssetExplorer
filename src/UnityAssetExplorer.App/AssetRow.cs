@@ -101,7 +101,9 @@ internal sealed class AssetRow(AssetEntry entry, string name, string container, 
         {
             // One unreadable object must never abort the whole parallel name pass; isolation is
             // the documented contract and Parallel.ForEach would otherwise surface an aggregate.
-            diagnostics.Add(new(DiagnosticSeverity.Warning, $"Browser name could not be read: {ex.Message}", entry.File.DisplayPath, entry.Info.DataOffset, entry.PathId, ex));
+            diagnostics.Add(new(DiagnosticSeverity.Warning,
+                AppI18n.T("app.error.browserName", ex.Message),
+                entry.File.DisplayPath, entry.Info.DataOffset, entry.PathId, ex));
         }
         return new(entry, name, catalog.GetContainerPath(entry) ?? entry.File.ContainerPath ?? string.Empty,
             entry.TypeName, ordinal, typeSupport.IsSupported(entry.ClassId));

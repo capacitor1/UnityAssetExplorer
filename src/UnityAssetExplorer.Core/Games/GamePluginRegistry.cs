@@ -5,6 +5,7 @@ using UnityAssetExplorer.Core.Games.Bh3;
 using UnityAssetExplorer.Core.Games.Genshin;
 using UnityAssetExplorer.Core.Games.Guilongchao;
 using UnityAssetExplorer.Core.Games.Hsr;
+using UnityAssetExplorer.Core.Games.PetitPlanet;
 using UnityAssetExplorer.Core.Games.Standard;
 using UnityAssetExplorer.Core.Games.UnityCn;
 using UnityAssetExplorer.Core.Games.UnityFsFakeHeader;
@@ -35,6 +36,7 @@ public static class GamePluginRegistry
         new(UnityFsFakeHeaderPlugin.PluginId, UnityFsFakeHeaderPlugin.PluginDisplayName),
         new(UnityCnPlugin.PluginId, UnityCnPlugin.PluginDisplayName, RequiresUnityCnKey: true),
         new(GenshinLivePlugin.PluginId, GenshinLivePlugin.PluginDisplayName),
+        new(PetitPlanetPlugin.PluginId, PetitPlanetPlugin.PluginDisplayName),
         new(HonkaiStarRailPlugin.PluginId, HonkaiStarRailPlugin.PluginDisplayName),
         new(HonkaiStarRailCbt2Plugin.PluginId, HonkaiStarRailCbt2Plugin.PluginDisplayName),
         new(HonkaiImpact3rdPlugin.PluginId, HonkaiImpact3rdPlugin.PluginDisplayName),
@@ -98,6 +100,7 @@ public static class GamePluginRegistry
             UnityFsFakeHeaderPlugin.PluginId => UnityFsFakeHeaderPlugin.Instance,
             UnityCnPlugin.PluginId => UnityCnPlugin.Create(unityCnKey),
             GenshinLivePlugin.PluginId => GenshinLivePlugin.Create(oodle),
+            PetitPlanetPlugin.PluginId => PetitPlanetPlugin.Create(),
             HonkaiStarRailPlugin.PluginId => HonkaiStarRailPlugin.Create(oodle),
             HonkaiStarRailCbt2Plugin.PluginId => HonkaiStarRailCbt2Plugin.Create(oodle),
             HonkaiImpact3rdPlugin.PluginId => HonkaiImpact3rdPlugin.Create(),

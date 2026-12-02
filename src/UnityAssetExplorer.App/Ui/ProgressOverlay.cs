@@ -26,7 +26,7 @@ internal sealed class ProgressOverlay : Panel
             Location = new Point(9, 5),
             Size = new Size(420, 18),
             AutoEllipsis = true,
-            Text = "Working...",
+            Text = AppI18n.T("app.status.working"),
         };
         _progress = new ProgressBar
         {
@@ -40,7 +40,7 @@ internal sealed class ProgressOverlay : Panel
         {
             Location = new Point(366, 26),
             Size = new Size(66, 23),
-            Text = "Cancel",
+            Text = AppI18n.T("common.cancel"),
             TabStop = false,
         };
         _cancel.Click += (_, _) => CancelRequested?.Invoke(this, EventArgs.Empty);

@@ -32,6 +32,21 @@ public static class RendererLayoutHints
     /// <summary>A float streaming-mipmap bias follows the sorting render flag.</summary>
     public const string HasStreamingMipmapBias = "renderer.hasStreamingMipmapBias";
 
+    /// <summary>A use-override-AABB byte follows the stock ray-trace-procedural byte.</summary>
+    public const string HasUseOverrideAabbForCulling = "renderer.hasUseOverrideAabbForCulling";
+
+    /// <summary>A shadow-caster light-types byte follows <c>m_CastShadows</c>.</summary>
+    public const string HasShadowCasterLightTypes = "renderer.hasShadowCasterLightTypes";
+
+    /// <summary>A light-channel-mask UInt32 follows the rendering-layer mask.</summary>
+    public const string HasLightChannelMask = "renderer.hasLightChannelMask";
+
+    /// <summary>BRG-renderer and character flags follow the sorting fields.</summary>
+    public const string HasBrgRendererAndCharacterFlags = "renderer.hasBrgRendererAndCharacterFlags";
+
+    /// <summary>Exactly one view-distance float follows the lightmap tiling fields.</summary>
+    public const string HasSingleViewDistanceRatio = "renderer.hasSingleViewDistanceRatio";
+
     /// <summary>A ray-trace-procedural byte is serialized before the stock 2020 gate.</summary>
     public const string HasRayTraceProcedural = "renderer.hasRayTraceProcedural";
 
@@ -111,7 +126,10 @@ internal static class RendererReader
         {
             if (version.AtLeast(5, 4))
             {
-                cursor.Skip(2);
+                cursor.Skip(1); // m_CastShadows
+                if (hints?.GetBool(RendererLayoutHints.HasShadowCasterLightTypes) == true)
+                    cursor.Skip(1); // m_ShadowCasterLightTypes
+                cursor.Skip(1); // m_ReceiveShadows
                 if (version.AtLeast(2017, 2)) cursor.Skip(1);
                 if (bh3Control)
                 {
@@ -128,6 +146,7 @@ internal static class RendererReader
                 var rayTraceProcedural = version.AtLeast(2020, 1);
                 if (rayTraceProcedural ||
                     hints?.GetBool(RendererLayoutHints.HasRayTraceProcedural) == true) cursor.Skip(1);
+                if (hints?.GetBool(RendererLayoutHints.HasUseOverrideAabbForCulling) == true) cursor.Skip(1);
                 if (hints?.GetBool(RendererLayoutHints.HasRenderFoliageOccluder) == true) cursor.Skip(1);
                 if (hints?.GetBool(RendererLayoutHints.HasMeshShowQuality) == true)
                     meshShowQuality = cursor.ReadByte();
@@ -145,6 +164,7 @@ internal static class RendererReader
             }
             if (hints?.GetBool(RendererLayoutHints.HasPlatformSpecificCastShadows) == true) cursor.Skip(4);
             if (version.Major >= 2018 || (bh3Control && bh3NewHeader)) cursor.Skip(4);
+            if (hints?.GetBool(RendererLayoutHints.HasLightChannelMask) == true) cursor.Skip(4);
             if (version.AtLeast(2018, 3)) cursor.Skip(4);
             lightmapIndex = cursor.ReadUInt16();
             lightmapIndexDynamic = cursor.ReadUInt16();
@@ -156,6 +176,10 @@ internal static class RendererReader
         {
             viewDistance = cursor.ReadSingle();
             shaderLodDistance = cursor.ReadSingle();
+        }
+        else if (hints?.GetBool(RendererLayoutHints.HasSingleViewDistanceRatio) == true)
+        {
+            viewDistance = cursor.ReadSingle();
         }
         var pptrSize = fileVersion >= 14 ? 12 : 8;
         var hasMaterialLayers = hints?.GetBool(RendererLayoutHints.HasMaterialLayers) == true;
@@ -251,6 +275,8 @@ internal static class RendererReader
                 cursor.Align(4);
             }
         }
+        if (hints?.GetBool(RendererLayoutHints.HasBrgRendererAndCharacterFlags) == true)
+            cursor.Skip(2); // m_IsBRGRenderer / m_IsCharacter
         return new(gameObject, enabled, materials, first, subMeshCount, batchRoot, subsets)
         {
             AdditionalControlFields = additionalControls, ControlHeader = controlHeader,

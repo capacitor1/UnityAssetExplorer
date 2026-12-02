@@ -28,8 +28,9 @@ u32 compressedBlocksInfoSize / uncompressedBlocksInfoSize / flags
   (offset,size,flags,path)；节点 offset 相对解压后块区。
 - 多 bundle/串接用 `header.size` 界定；`size` 大于实际源长度直接报截断，不再回退到源长度。
   支持 header version 6–8；未知版本明确报错。压缩值 0 None、1 LZMA、2 LZ4、3 LZ4HC、
-  5 Zstd/私有；Zstd 为理论实现，LZHAM 未实现。压缩值 9 只在 GI Blb3 的独立 handler 中表示
-  Oodle，通用 UnityFS 不把它当 Oodle。
+  5 Zstd/私有；标准块 Zstd 为理论实现（Shader 程序段的 Zstd 已有真实样本，见 §9），
+  LZHAM 未实现。压缩值 9 只在 GI Blb3 的独立 handler 中表示 Oodle，通用 UnityFS 不把它当
+  Oodle。
 - `header.size` 是**相对签名处**的包长度（签名前若另有私有前缀不计入其中）。标准
   `unity.standard` 要求签名在 offset 0；`unity.fsfakeheader` 显式扫描第一个 `UnityFS`
   再切片，切片长度按 `file.Length - offset`，block/节点偏移仍相对切片起点（`04` §4.2）。
@@ -88,7 +89,7 @@ data at offset, size    // 首个条目通常 offset == headerSize
   实测 `samples/game.data`：`headerSize=0xF0`、6 条目、`data.unity3d` 为 UnityFS v6、
   `sharedassets0.resource` 与 `data.unity3d` 同级。
 
-### 2.2 GI Live Blb3 / 旧版 blk
+### 2.2 Genshin Impact Blb3 / 旧版 blk
 
 - Blb3：`42 6c 62 03`，前缀 metadata/seed/私有变换；Oodle/LZ4HC；Blb prefix 只处理前
   128 bytes，相对表基准为字段自身起点。
@@ -150,6 +151,30 @@ data at offset, size    // 首个条目通常 offset == headerSize
   `animationClip.hasMuscleAclHeader` 声明，只消费固定 20 字节 + 两个数组长度。
   `m_StreamedClip` 是 Unity 原生帧编码（time + keyCount + index + coeff，首帧 time 为
   哨兵 `FF FF 7F FF`），不是 ACL `compressed_tracks`；跳过哨兵后正常解码。
+
+### 2.2.4 Petit Planet `.blk`（`hoyo.petitplanet`）
+
+- `.blk` 是大量独立 unit 串接；每 unit 的头部全部大端：7 字节签名 `C3 9C C3 A3 C3 8A 00`、
+  `u32 key1`、`u64 key2`、32 字节加密头；头部解密后按小端读 `int64 fileSize`
+  （= 本 unit 长度）、`u32 compressedBlocksInfoSize`、`u32 uncompressedBlocksInfoSize`、
+  `u32 flags`（flags 不解释）。插件实现 `IConcatenatedContainerHandler`，只读头部即可给出
+  unit 长度，由 session 按 unit 并行展开。
+- blocks-info 从 `align16(51)` = 64 开始，长度 `compressedBlocksInfoSize`；解密密钥是
+  `(compressedBlocksInfoSize, uncompressedBlocksInfoSize)`。解压后前 16 字节不解释，随后是
+  大端 `blockCount` + `blockCount × {u32 uncompressed, u32 compressed, u16 flags}`、`nodeCount`
+  + `nodeCount × {int64 offset, int64 size, u32 flags, cstring path}`。
+- 头部解密（`keysAreScrambled = true`）先对 key 做字节/字交换，再对 16 字节做 XOR→AES 形变→
+  RC4→descramble；blocks-info/数据块解密不做 key 交换。AES 形变是自定义 S-box + XOR-substitute
+  的 128 位变换，RC4 形变用固定初始状态并以明文前 8 字节播种，只改第 16 字节之后的内容；
+  descramble 用固定 shift/key/multipliers/sBox 表。全部表在插件内嵌 JSON；Core 无游戏判断。
+- 数据块从 `align16(64 + compressedBlocksInfoSize)` 开始，flags 直接当压缩类型：
+  `0` 未压缩、`2/3` LZ4、`5` 先按 `(compressedSize, uncompressedSize)` 解密再 LZ4。
+- SerializedFile：v22、`2022.3.43f1`、platform 原始值 `-2`（NoTarget）但对象**没有**
+  editor extension，插件用 `NoTargetPlatformOverride = 19`；TypeTree、classID 未编码。
+  私有类型名 1204 `MiHoYoLodLoader`、1206 `MiHoYoLodMeshGroup`、1208 `MiHoYoBinData`、
+  1210 `IndexObject`；IndexObject 的键是 `UInt32`（打印为 8 位十六进制）。
+- 各类型 Release 字段（Renderer/Mesh/SMR/AnimationClip/Texture3D/Shader）的字节顺序见
+  §4、§4a、§6、§8、§9、§11.4；插件行为与 hint 名见 `04` §5.2。
 
 ### 2.3 Arknights: Endfield VFS（`.chk`）
 - 8-byte 头验证 + 大端指纹字段；`encFlags>=7` 时数据基址 48，否则 40。
@@ -243,6 +268,43 @@ data at offset, size    // 首个条目通常 offset == headerSize
 - `Preserve HDR` 默认开启：独立 Texture2D 的 RGBAHalf/ASTC HDR 导出 Radiance `.hdr`；
   关闭时导出 8-bit PNG。Model/Spine/Live2D 纹理引用固定为 PNG。
 - GI Texture hash `1D52BB98AA5F54C67C22C39E8B2E400F`：streaming mipmap/priority、UInt64 offset。
+- Petit Planet（按 TypeTree）：GLTextureSettings 末尾多 `m_UseGlobalTrilinearSetting`（int + align），
+  `m_StreamingMipmaps` 前与 `m_ImageCount` 前各要求对齐；对应
+  `texture.hasGlobalTrilinearSetting` / `texture.alignBeforeStreamingMipmaps` /
+  `texture.alignBeforeImageCount`。
+
+## 4a. Texture3D
+
+- Class 117。`m_Format` 存的是 Unity 原生 `GraphicsFormat`（`Runtime/Graphics/Format.h`），
+  **不是 `TextureFormat`**；例如 `R8_UNorm=5`、`R8G8B8A8_UNorm=8`、
+  `R16G16B16A16_SFloat=48`、`A8_UNorm=54`。用 TextureFormat 值解释会得到错误的字节布局。
+- 字段顺序：`m_Name`、[2017.3+] `m_ForcedFallbackFormat`/`m_DownscaleFallback`、
+  [2020.2+] `m_IsAlphaChannelOptional`、align、[2019.1–2022.3] `m_ColorSpace`、`m_Format`、
+  `m_Width`/`m_Height`/`m_Depth`、[5.2+] `m_MipCount`（旧版为 bool）、`m_DataSize`、
+  GLTextureSettings（2017+ 为 filter/aniso/mipBias/wrapU/V/W；旧版单 wrap；Endfield 分支额外
+  `m_TextureGroup`；Petit Planet 额外 `m_UseGlobalTrilinearSetting` + align，对应
+  `texture.hasGlobalTrilinearSetting`）、[2020.2+] `m_UsageMode`、`m_IsReadable` + align、
+  TypelessData（int size + bytes）、[5.6+] StreamingInfo（offset 32/64 位、size、path）。
+  字段存在性优先 TypeTree，无 TypeTree 才按版本。
+- 图像数据 = 全部 mip；每个 mip 按 z 切片、每切片按行、每行按像素；行序自下而上。
+- `m_DataSize` 是全部 mip 的总字节数；与格式/mip 计算不一致时按损坏输入报错，不静默重解释。
+  块压缩格式的 mip 大小按 `TextureFormatInfo.GetMip0Size(decoder,w,h) × depth` 计。
+- 预览：一次只显示 mip 0 的一个 depth 切片。核心采样按可见矩形逐像素读取当前 slice，不物化整卷；
+  块压缩卷先按切片整体解码为 top-down RGBA32（托管 `AssetRipper.TextureDecoder`），再按显示
+  区域取样，解码缓冲跨滑动复用。切片选择由宿主 UI 负责（D-151），Core 只暴露
+  `IPreviewVolumeSource.Slice` 光标。
+- 导出：DDS（DX10 头、`resourceDimension=TEXTURE3D`；无 DXGI 的 24 位与 packed 16 位格式用
+  legacy mask 头）或 KTX2（`vkFormat` + DFD，level 按 z 切片排列）。两者都把每切片翻为
+  top-down 并保留全部 mip/切片。RGB48/48_SNorm/16F/32F 在 DDS 中补第 4 通道
+  （RGBA16/RGBA16F/RGBA32F），KTX2 保持三通道；A16 在 DDS 映射为 R16_UNORM（DXGI 无 A16），
+  KTX2 用 `vkFormat=0` + alpha DFD。DXGI 没有 24 位 RGB 与 R8_SRGB 变体，这类格式在 DDS 中按
+  未标记 sRGB 的 legacy/R8 写出；需要保留 sRGB 标记时使用 KTX2。
+- 块压缩 3D（BC1/3/4/5/7、PVRTC、ETC1/ETC2/EAC、ASTC 4x4–12x12；GraphicsFormat
+  96–140 的非 SNorm/HDR 行）导出为解码后的 RGBA8 卷（sRGB 变体写 `R8G8B8A8_SRGB`），
+  因为压缩块无法在不重新编码的前提下翻转行；预览同样走解码路径。实测 BC7 sRGB（108）
+  256×256×16 的 9 级 mip 链与 m_DataSize 精确一致。BC6H、BC4/BC5 SNorm 与 ASTC HDR
+  需要浮点/有符号块解码，体积路径仍明确报错；未知 GraphicsFormat 也明确报错并提示 Raw/Dump。
+  未拿到真实样本的 GraphicsFormat/块格式行按声明布局理论实现。
 
 ## 5. Sprite / SpriteAtlas
 
@@ -270,6 +332,11 @@ data at offset, size    // 首个条目通常 offset == headerSize
 - GI Mesh hash `7CDA0F2E6742C9B0F2A194EDDE97CBE2`：legacy skin/CurrentChannels/2017 表格；
   indexFormat 前 pack-skin flag、metrics、对齐 bool；不读 2019 boneAABB/变量权重。
 - Endfield Mesh：collision 3 bool、metrics2、bonesPerVertex、packed 10:10:10 normal。
+- Petit Planet Mesh（按 TypeTree）：`m_KeepVertices`/`m_KeepIndices` 之后多
+  `m_FullPrecisionVertexPosition`，pack-skin 字段之后多 `m_UseForSoftBody`（bool + align），
+  `m_StreamData` 之后还有 `m_IsStreamingMesh`（bool + align）；对应
+  `mesh.hasFullPrecisionVertexPosition` / `mesh.hasUseForSoftBody` /
+  `mesh.hasStreamingMeshFlagAfterStreamData`。
 
 ## 7. AudioClip / Font / VideoClip
 
@@ -303,6 +370,15 @@ data at offset, size    // 首个条目通常 offset == headerSize
   `m_MeshLodSelectionBias`(float)；6000.3 在 `m_SortingOrder` 后插入 `m_MaskInteraction`(int)。
 - Endfield Renderer：额外 character/foliage/platform-shadow/shadow-proxy/per-renderer-lighting；
   SMR 有 12-byte opaque trailer。
+- Petit Planet Renderer（按 TypeTree）：`m_CastShadows` 后多 `m_ShadowCasterLightTypes`
+  （在 `m_ReceiveShadows` 之前）；rendering-layer mask 后多 `m_LightChannelMask`；sorting
+  字段后多 `m_IsBRGRenderer` + `m_IsCharacter`；有 `m_UseOverrideAABBForCulling`，且只有
+  `m_ViewDistanceRatio`。
+  MeshRenderer 末尾是 `m_AdditionalVertexStreams` + `m_EnlightenVertexStream`；SMR 用四个
+  update 标志（update-when-offscreen/update-bounds/skinned-motion-vectors/can-skip-skinning）
+  且 root bone 前有 `m_EnableVertexSkinning`。对应 `renderer.*`、
+  `meshRenderer.hasEnlightenVertexStream`、`skinnedMeshRenderer.hasUpdateBoundsAndSkinningFlags`、
+  `skinnedMeshRenderer.hasEnableVertexSkinning`。对象末尾的 0–3 字节 4 字节对齐填充被接受。
 
 ## 9. Material / Shader
 
@@ -331,6 +407,12 @@ data at offset, size    // 首个条目通常 offset == headerSize
   （`28 B5 2F FD`；2 个平台=2 帧）。旧版没有这段前缀，`subShaderBlobs` 后直接 platforms。
 - GI Shader hash `8EA866E8248B6A3228054C208F671D38`：split/additional、24-byte SubProgram、
   12-byte Pass、36-byte opaque footer。
+- Petit Planet Shader（2022.3 压缩元数据布局）：`compressedBlob` 之后、`stageCounts` 之前依次是
+  `compressDictionaries`（每平台一个长度前缀字节数组）、`compressMasks`（每平台一个
+  UInt64 数组）、`compressCodecs`（每平台 1 字节 + align）、`compressedContentHashes`
+  （每 blob 16 字节）。codec 值对应 `ShaderProgramBlobCompression`（实测 `1` = Zstd，
+  段以 `28 B5 2F FD` 帧头开始）；dictionary 是该平台段的 Zstd 预设字典，空字典为 0 长度。
+  对应 hint `shader.hasCompressedProgramMetadata`；非空 `compressMasks` 未实现时明确报错。
 - Endfield Material：TexEnv `m_UVSetIndex`，属性表尾 `m_SubsurfaceProfile`。
 - HSR Shader（803/803 实测）：texture 参数在 index 后加 register-space/bind-count，
   在 sampler index 后加 sampler-space；buffer 参数加 register-space/bind-count；
@@ -407,14 +489,27 @@ data at offset, size    // 首个条目通常 offset == headerSize
   数组。TypeTree 有这两个字段时必须消费，否则后续 binding/event 错位。普通
   streamed/dense/constant 为空且 quantized 有样本时，UAE 保留原始 payload 并明确报告
   未解码，不生成空动画。
+- Petit Planet（Release，TypeTree）：`Clip` 内 `m_ConstantClip` 之后是 ACL clip
+  `m_clipData`（byte 数组、对齐、`m_CurveCount`）与 `m_databaseData`（byte 数组），随后
+  `m_IndexArray` 为 `SInt16`、`m_ValueArrayDelta`（ValueDelta 8 B）、
+  `m_ValueArrayReferencePose`（float）、12 个 bool（含 `m_ReducedDeltaValue`）。`m_clipData`
+  是 split transform/scalar 形态（`u32 transformSize` + `compressed_tracks`，align16 后可选
+  scalar 段），`m_databaseData` 自带 `u32 totalSize` 与 database tag `01 DB 11 AC`；由
+  `animationClip.hasSplitTransformScalarAcl` 声明并用 `AnimeStudio.ACL.ZZZV2.dll` 的
+  `UAEACL04` worker 解码。其余对应 `animationClip.hasReducedDeltaValue` /
+  `animationClip.hasStreamingInfo`。插件按 `m_IndexArray` 子节点实际类型声明
+  `animationClip.hasShortIndexArray`；Core 只消费该 hint。零 dense 曲线
+  （frameCount>0、curveCount=0）不产生采样也不校验时间。
 
-### 11.5 ACL 三种不同结构
+### 11.5 ACL 五种结构
 
 | 结构 | 出现位置 | 语义 |
 |---|---|---|
 | `GIACLClip` | GI | tracks offset + database offset + curve count；ACL database 解码 |
 | `ACLDenseClip` | Endfield/ExAstris | base DenseClip 后 `m_ACLType`、ACL byte array、4 factor、4 count；nibble 展开 |
 | `AnimClipAclCompressedBuffer` | Endfield | transform/root/float buffers、sub-track masks、constant indices/values；transform/float 为自包含 ACL `compressed_tracks`，raw worker 解码 |
+| `MHYACLClip` | HSR/BH3/ZZZ | 尾部字节数组 + curveCount（ZZZ 追加 `m_databaseData`）；MHY/ZZZ V2 原生解码 |
+| `SplitTransformScalarAcl`（PVS） | Petit Planet | `m_clipData` = `u32 transformSize` + `compressed_tracks` + align16 + 可选 scalar + curveCount，再 `m_databaseData`；ZZZ V2 worker 解码 |
 
 - `ACLDenseClip` 规则：`type>>2` 个 nibble/值，nibble 高位在前；值 0 → -1；
   其余 `((raw/factor)-0.5)*2`；`m_CompressedCurveCount` 随其后。

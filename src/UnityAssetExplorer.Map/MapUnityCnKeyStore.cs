@@ -53,7 +53,7 @@ internal sealed class MapUnityCnKeyStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
-            return new([], $"UnityCN key list could not be loaded: {ex.Message}");
+            return new([], MapI18n.T("map.key.listLoadFailed", ex.Message));
         }
     }
 
@@ -62,13 +62,13 @@ internal sealed class MapUnityCnKeyStore
         key = null;
         if (id == Guid.Empty)
         {
-            error = "No UnityCN key is selected.";
+            error = MapI18n.T("map.key.noneSelected");
             return false;
         }
         var entry = Entries.FirstOrDefault(value => value.IdValue == id);
         if (entry is null)
         {
-            error = $"UnityCN key '{id:D}' is not present in the key list.";
+            error = MapI18n.T("map.key.notFound", id);
             return false;
         }
         try
@@ -76,7 +76,7 @@ internal sealed class MapUnityCnKeyStore
             key = Convert.FromHexString(entry.Key.Trim());
             if (key.Length != 16)
             {
-                error = $"UnityCN key '{DisplayName(entry)}' is {key.Length} bytes; 16 are required.";
+                error = MapI18n.T("map.key.badLength", DisplayName(entry), key.Length);
                 key = null;
                 return false;
             }
@@ -85,7 +85,7 @@ internal sealed class MapUnityCnKeyStore
         }
         catch (FormatException)
         {
-            error = $"UnityCN key '{DisplayName(entry)}' is not valid hexadecimal.";
+            error = MapI18n.T("map.key.badHex", DisplayName(entry));
             return false;
         }
     }
@@ -93,9 +93,9 @@ internal sealed class MapUnityCnKeyStore
     public string DisplayName(Guid id)
     {
         var entry = Entries.FirstOrDefault(value => value.IdValue == id);
-        return entry is null ? "(none)" : DisplayName(entry);
+        return entry is null ? MapI18n.T("common.none") : DisplayName(entry);
     }
 
     public static string DisplayName(MapUnityCnKeyEntry entry)
-        => string.IsNullOrWhiteSpace(entry.Name) ? "Unnamed key" : entry.Name;
+        => string.IsNullOrWhiteSpace(entry.Name) ? MapI18n.T("map.key.unnamed") : entry.Name;
 }

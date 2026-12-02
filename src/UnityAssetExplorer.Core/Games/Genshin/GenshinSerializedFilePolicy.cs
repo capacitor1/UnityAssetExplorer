@@ -8,7 +8,7 @@ namespace UnityAssetExplorer.Core.Games.Genshin;
 
 internal sealed class GenshinSerializedFilePolicy : ISerializedFilePolicy
 {
-    /// <summary>Private GI Live class id for the name-map object read by <c>IndexObjectEnricher</c>.</summary>
+    /// <summary>Private GI Live class id for the name-map object read by <c>HoyoIndexObjectEnricher</c>.</summary>
     internal const int IndexObjectClassId = 1210;
 
     public string Name => "gi-live.serialized-file";

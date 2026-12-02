@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using UnityAssetExplorer.Core.Assets.Texture2D;
+using UnityAssetExplorer.Core.Assets.Texture3D;
 using UnityAssetExplorer.Core.Export;
 using UnityAssetExplorer.Core.IO.Cache;
 
@@ -21,6 +22,9 @@ internal sealed class AppSettings
     /// values that cannot parse as a Guid are invalid settings and are repaired to Guid.Empty.
     /// </summary>
     public string UnityCnKeyId { get; set; } = Guid.Empty.ToString("D");
+
+    /// <summary>Language file GUID under storage/i18n. Guid.Empty is the English/default file.</summary>
+    public string LanguageId { get; set; } = Guid.Empty.ToString("D");
 
     /// <summary>Legacy index migration only; omitted from new settings files.</summary>
     [JsonPropertyName("UnityCnKeyIndex")]
@@ -53,6 +57,9 @@ internal sealed class AppSettings
     public ModelTextureStorage ModelTextureStorage { get; set; } = ModelTextureStorage.External;
     public AnimatorExportFormat AnimatorExportFormat { get; set; } = AnimatorExportFormat.Gltf;
     public AudioClipExportFormat AudioClipExportFormat { get; set; } = AudioClipExportFormat.OriginalPayload;
+
+    /// <summary>Standalone Texture3D container; DDS is the default, KTX2 is the alternative.</summary>
+    public Texture3DExportFormat Texture3DExportFormat { get; set; } = Texture3DExportFormat.Dds;
 
     /// <summary>Alternative managed BCn decoder. Built-in stays the validated default.</summary>
     public BcDecoderBackend BcDecoder { get; set; } = BcDecoderBackend.BuiltIn;
@@ -220,18 +227,24 @@ internal static class AppSettingsStore
             if (!Enum.IsDefined(settings.ModelTextureStorage)) { settings.ModelTextureStorage = ModelTextureStorage.External; repaired = true; }
             if (!Enum.IsDefined(settings.AnimatorExportFormat)) { settings.AnimatorExportFormat = AnimatorExportFormat.Gltf; repaired = true; }
             if (!Enum.IsDefined(settings.AudioClipExportFormat)) { settings.AudioClipExportFormat = AudioClipExportFormat.OriginalPayload; repaired = true; }
+            if (!Enum.IsDefined(settings.Texture3DExportFormat)) { settings.Texture3DExportFormat = Texture3DExportFormat.Dds; repaired = true; }
             if (!Enum.IsDefined(settings.BcDecoder)) { settings.BcDecoder = BcDecoderBackend.BuiltIn; repaired = true; }
+            if (!Guid.TryParse(settings.LanguageId, out _))
+            {
+                settings.LanguageId = Guid.Empty.ToString("D");
+                repaired = true;
+            }
             if (repaired)
             {
                 BackupInvalid(path);
-                warning = $"Configuration '{path}' contained invalid fields. Valid values were kept, invalid values were reset to defaults, and a backup was created.";
+                warning = AppI18n.T("app.settings.repaired", path);
             }
             return settings;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
             BackupInvalid(path);
-            warning = $"Configuration '{path}' could not be loaded: {ex.Message}. Defaults are in use; a backup was created when possible.";
+            warning = AppI18n.T("app.settings.loadFailed", path, ex.Message);
             return new AppSettings();
         }
     }

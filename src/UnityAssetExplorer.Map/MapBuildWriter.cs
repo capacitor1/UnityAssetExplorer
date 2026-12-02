@@ -16,16 +16,6 @@ internal sealed class MapBuildWriter : IDisposable
     private readonly SqliteCommand _insertError;
     private readonly Dictionary<(long SourceId, long Offset, long Length), long> _units = [];
     private readonly Dictionary<string, long> _containers = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<int, (string Name, long Count, long Size)> _types = [];
-    private long _sourceCount;
-    private long _unitCount;
-    private long _fileCount;
-    private long _objectCount;
-    private long _referenceCount;
-    private long _errorCount;
-    private long _warningCount;
-    private long _totalSourceBytes;
-    private long _totalObjectBytes;
     private long _nextContainerOrdinal;
     private const int BatchSize = 8192;
     private SqliteTransaction? _transaction;
@@ -92,9 +82,6 @@ internal sealed class MapBuildWriter : IDisposable
             """, "@source", "@unit", "@file", "@object", "@stage", "@severity", "@message", "@exception", "@offset");
     }
 
-    public long SourceCount => _sourceCount;
-    public long ObjectCount => _objectCount;
-
     public long InsertSource(string relativePath, long size, long mtimeUtc, byte[] hash, int status, string? error)
     {
         _insertSource.Parameters["@path"].Value = relativePath;
@@ -103,10 +90,7 @@ internal sealed class MapBuildWriter : IDisposable
         _insertSource.Parameters["@hash"].Value = hash;
         _insertSource.Parameters["@status"].Value = status;
         _insertSource.Parameters["@error"].Value = (object?)error ?? DBNull.Value;
-        var id = ExecuteInsert(_insertSource);
-        _sourceCount++;
-        _totalSourceBytes = checked(_totalSourceBytes + size);
-        return id;
+        return ExecuteInsert(_insertSource);
     }
 
     public long GetOrCreateUnit(long sourceId, long offset, long length, string kind)
@@ -118,7 +102,6 @@ internal sealed class MapBuildWriter : IDisposable
         _insertUnit.Parameters["@kind"].Value = kind;
         id = ExecuteInsert(_insertUnit);
         _units.Add((sourceId, offset, length), id);
-        _unitCount++;
         return id;
     }
 
@@ -132,9 +115,7 @@ internal sealed class MapBuildWriter : IDisposable
         _insertFile.Parameters["@unity"].Value = (object?)unityVersion ?? DBNull.Value;
         _insertFile.Parameters["@platform"].Value = platform;
         _insertFile.Parameters["@typeTree"].Value = hasTypeTree ? 1 : 0;
-        var id = ExecuteInsert(_insertFile);
-        _fileCount++;
-        return id;
+        return ExecuteInsert(_insertFile);
     }
 
     public long InsertObject(long fileId, long pathId, int classId, string typeName, string name,
@@ -151,10 +132,6 @@ internal sealed class MapBuildWriter : IDisposable
         _insertObject.Parameters["@hash"].Value = hash;
         _insertObject.Parameters["@exportable"].Value = 1;
         var id = ExecuteInsert(_insertObject);
-        _objectCount++;
-        _totalObjectBytes = checked(_totalObjectBytes + dataSize);
-        var type = _types.GetValueOrDefault(classId);
-        _types[classId] = (type.Name ?? typeName, checked(type.Count + 1), checked(type.Size + dataSize));
         if (!string.IsNullOrWhiteSpace(containerPath))
         {
             var containerId = GetOrCreateContainer(containerPath!);
@@ -182,7 +159,6 @@ internal sealed class MapBuildWriter : IDisposable
         _insertRef.Parameters["@external"].Value = externalOrdinal;
         _insertRef.Parameters["@targetPath"].Value = targetPathId;
         ExecuteWrite(_insertRef);
-        _referenceCount++;
     }
 
     public void InsertError(long? sourceId, long? unitId, long? fileId, long? objectId,
@@ -198,8 +174,6 @@ internal sealed class MapBuildWriter : IDisposable
         _insertError.Parameters["@exception"].Value = (object?)exceptionType ?? DBNull.Value;
         _insertError.Parameters["@offset"].Value = (object?)offset ?? DBNull.Value;
         ExecuteWrite(_insertError);
-        if (severity >= 2) _errorCount++;
-        else _warningCount++;
     }
 
     public void UpdateSourceStatus(long sourceId, int status, string? error)
@@ -344,20 +318,11 @@ internal sealed class MapBuildWriter : IDisposable
             typeCommand.Transaction = _transaction;
             typeCommand.CommandText = """
                 INSERT INTO types (class_id, type_name, object_count, total_size)
-                VALUES (@class, @name, @count, @size);
+                SELECT class_id, MAX(type_name), COUNT(*), COALESCE(SUM(data_size), 0)
+                FROM objects
+                GROUP BY class_id;
                 """;
-            var classParameter = typeCommand.Parameters.Add("@class", SqliteType.Integer);
-            var nameParameter = typeCommand.Parameters.Add("@name", SqliteType.Text);
-            var countParameter = typeCommand.Parameters.Add("@count", SqliteType.Integer);
-            var sizeParameter = typeCommand.Parameters.Add("@size", SqliteType.Integer);
-            foreach (var pair in _types)
-            {
-                classParameter.Value = pair.Key;
-                nameParameter.Value = pair.Value.Name;
-                countParameter.Value = pair.Value.Count;
-                sizeParameter.Value = pair.Value.Size;
-                typeCommand.ExecuteNonQuery();
-            }
+            typeCommand.ExecuteNonQuery();
         }
 
         using (var containerCommand = _connection.CreateCommand())
@@ -380,28 +345,19 @@ internal sealed class MapBuildWriter : IDisposable
             update.Transaction = _transaction;
             update.CommandText = """
                 UPDATE map_info SET
-                    complete = @complete,
-                    source_count = @sources,
-                    unit_count = @units,
-                    file_count = @files,
-                    object_count = @objects,
-                    reference_count = @refs,
-                    error_count = @errors,
-                    warning_count = @warnings,
-                    total_source_bytes = @sourceBytes,
-                    total_object_bytes = @objectBytes
+                    complete = @complete AND (SELECT COUNT(*) FROM errors WHERE severity >= 2) = 0,
+                    source_count = (SELECT COUNT(*) FROM sources),
+                    unit_count = (SELECT COUNT(*) FROM units),
+                    file_count = (SELECT COUNT(*) FROM files),
+                    object_count = (SELECT COUNT(*) FROM objects),
+                    reference_count = (SELECT COUNT(*) FROM refs),
+                    error_count = (SELECT COUNT(*) FROM errors WHERE severity >= 2),
+                    warning_count = (SELECT COUNT(*) FROM errors WHERE severity < 2),
+                    total_source_bytes = (SELECT COALESCE(SUM(size), 0) FROM sources),
+                    total_object_bytes = (SELECT COALESCE(SUM(data_size), 0) FROM objects)
                 WHERE id = 1;
                 """;
             update.Parameters.AddWithValue("@complete", complete ? 1 : 0);
-            update.Parameters.AddWithValue("@sources", _sourceCount);
-            update.Parameters.AddWithValue("@units", _unitCount);
-            update.Parameters.AddWithValue("@files", _fileCount);
-            update.Parameters.AddWithValue("@objects", _objectCount);
-            update.Parameters.AddWithValue("@refs", _referenceCount);
-            update.Parameters.AddWithValue("@errors", _errorCount);
-            update.Parameters.AddWithValue("@warnings", _warningCount);
-            update.Parameters.AddWithValue("@sourceBytes", _totalSourceBytes);
-            update.Parameters.AddWithValue("@objectBytes", _totalObjectBytes);
             update.ExecuteNonQuery();
         }
         CommitBatch();
@@ -409,6 +365,174 @@ internal sealed class MapBuildWriter : IDisposable
         using var optimize = _connection.CreateCommand();
         optimize.CommandText = "PRAGMA optimize;";
         optimize.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Copies the complete source subtree of the given source rows from an existing map with their
+    /// original identifiers. Callers must pass only sources whose bytes are known to be unchanged;
+    /// references and externals are copied unresolved and must be resolved again after indexing.
+    /// </summary>
+    public void CopyUnchangedSources(string baseMapPath, IReadOnlyCollection<long> sourceIds,
+        CancellationToken cancellationToken)
+    {
+        if (sourceIds.Count == 0) return;
+        CommitBatch();
+        AttachBaseMap(baseMapPath);
+        try
+        {
+            using var transaction = _connection.BeginTransaction();
+            try
+            {
+                using (var create = _connection.CreateCommand())
+                {
+                    create.Transaction = transaction;
+                    create.CommandText = """
+                        CREATE TEMP TABLE IF NOT EXISTS incremental_sources (id INTEGER PRIMARY KEY);
+                        DELETE FROM incremental_sources;
+                        """;
+                    create.ExecuteNonQuery();
+                }
+                using (var insert = _connection.CreateCommand())
+                {
+                    insert.Transaction = transaction;
+                    insert.CommandText = "INSERT INTO incremental_sources (id) VALUES (@id);";
+                    insert.Parameters.Add(new SqliteParameter("@id", SqliteType.Integer));
+                    foreach (var id in sourceIds)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        insert.Parameters["@id"].Value = id;
+                        insert.ExecuteNonQuery();
+                    }
+                }
+
+                using var copy = _connection.CreateCommand();
+                copy.Transaction = transaction;
+                copy.CommandText = """
+                    INSERT INTO main.sources (id, relative_path, size, mtime_utc, hash, status, error)
+                    SELECT s.id, s.relative_path, s.size, s.mtime_utc, s.hash, s.status, s.error
+                    FROM base_map.sources s
+                    JOIN incremental_sources i ON i.id = s.id;
+
+                    INSERT INTO main.units (id, source_id, offset, length, kind)
+                    SELECT u.id, u.source_id, u.offset, u.length, u.kind
+                    FROM base_map.units u
+                    JOIN incremental_sources i ON i.id = u.source_id;
+
+                    INSERT INTO main.files (id, unit_id, node_path, node_offset, node_size,
+                        unity_version, platform, has_type_tree)
+                    SELECT f.id, f.unit_id, f.node_path, f.node_offset, f.node_size,
+                        f.unity_version, f.platform, f.has_type_tree
+                    FROM base_map.files f
+                    JOIN base_map.units u ON u.id = f.unit_id
+                    JOIN incremental_sources i ON i.id = u.source_id;
+
+                    INSERT INTO main.file_externals (file_id, ordinal, name, resolved_file_id)
+                    SELECT e.file_id, e.ordinal, e.name, NULL
+                    FROM base_map.file_externals e
+                    JOIN base_map.files f ON f.id = e.file_id
+                    JOIN base_map.units u ON u.id = f.unit_id
+                    JOIN incremental_sources i ON i.id = u.source_id;
+
+                    INSERT INTO main.objects (id, file_id, path_id, class_id, type_name, name,
+                        container_path, data_offset, data_size, hash, exportable)
+                    SELECT o.id, o.file_id, o.path_id, o.class_id, o.type_name, o.name,
+                        o.container_path, o.data_offset, o.data_size, o.hash, o.exportable
+                    FROM base_map.objects o
+                    JOIN base_map.files f ON f.id = o.file_id
+                    JOIN base_map.units u ON u.id = f.unit_id
+                    JOIN incremental_sources i ON i.id = u.source_id;
+
+                    INSERT INTO main.containers (id, path, object_count, total_size)
+                    SELECT c.id, c.path, 0, 0
+                    FROM base_map.containers c
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM base_map.container_members m
+                        JOIN base_map.objects o ON o.id = m.object_id
+                        JOIN base_map.files f ON f.id = o.file_id
+                        JOIN base_map.units u ON u.id = f.unit_id
+                        JOIN incremental_sources i ON i.id = u.source_id
+                        WHERE m.container_id = c.id);
+
+                    INSERT INTO main.container_members (container_id, object_id, ordinal)
+                    SELECT m.container_id, m.object_id, m.ordinal
+                    FROM base_map.container_members m
+                    JOIN base_map.objects o ON o.id = m.object_id
+                    JOIN base_map.files f ON f.id = o.file_id
+                    JOIN base_map.units u ON u.id = f.unit_id
+                    JOIN incremental_sources i ON i.id = u.source_id;
+
+                    INSERT INTO main.refs (from_object_id, relation, ordinal, external_ordinal,
+                        target_path_id, target_object_id, target_file_name, target_class_id)
+                    SELECT r.from_object_id, r.relation, r.ordinal, r.external_ordinal,
+                        r.target_path_id, NULL, NULL, NULL
+                    FROM base_map.refs r
+                    JOIN base_map.objects o ON o.id = r.from_object_id
+                    JOIN base_map.files f ON f.id = o.file_id
+                    JOIN base_map.units u ON u.id = f.unit_id
+                    JOIN incremental_sources i ON i.id = u.source_id;
+
+                    INSERT INTO main.errors (source_id, unit_id, file_id, object_id, stage,
+                        severity, message, exception_type, offset)
+                    SELECT e.source_id, e.unit_id, e.file_id, e.object_id, e.stage,
+                        e.severity, e.message, e.exception_type, e.offset
+                    FROM base_map.errors e
+                    JOIN incremental_sources i ON i.id = e.source_id;
+                    """;
+                copy.ExecuteNonQuery();
+                transaction.Commit();
+            }
+            catch
+            {
+                try { transaction.Rollback(); }
+                catch (SqliteException) { /* The connection still closes cleanly. */ }
+                throw;
+            }
+        }
+        finally
+        {
+            DetachBaseMap();
+        }
+
+        LoadContainerCache();
+    }
+
+    private void AttachBaseMap(string path)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "ATTACH DATABASE @path AS base_map;";
+        command.Parameters.AddWithValue("@path", Path.GetFullPath(path));
+        command.ExecuteNonQuery();
+    }
+
+    private void DetachBaseMap()
+    {
+        try
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = "DETACH DATABASE base_map;";
+            command.ExecuteNonQuery();
+        }
+        catch (SqliteException)
+        {
+            // Detach fails only while a statement is still active; closing the connection releases it.
+        }
+    }
+
+    private void LoadContainerCache()
+    {
+        _containers.Clear();
+        using (var command = _connection.CreateCommand())
+        {
+            command.CommandText = "SELECT id, path FROM containers;";
+            using var reader = command.ExecuteReader();
+            while (reader.Read()) _containers[reader.GetString(1)] = reader.GetInt64(0);
+        }
+        using (var ordinal = _connection.CreateCommand())
+        {
+            ordinal.CommandText = "SELECT COALESCE(MAX(ordinal), -1) + 1 FROM container_members;";
+            _nextContainerOrdinal = (long)ordinal.ExecuteScalar()!;
+        }
     }
 
     public void Dispose()

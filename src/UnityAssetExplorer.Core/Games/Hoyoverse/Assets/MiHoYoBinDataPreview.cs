@@ -2,7 +2,7 @@ using System.Text.Json;
 using UnityAssetExplorer.Core.Preview;
 using UnityAssetExplorer.Core.Session;
 
-namespace UnityAssetExplorer.Core.Games.Genshin.Assets;
+namespace UnityAssetExplorer.Core.Games.Hoyoverse.Assets;
 
 /// <summary>Current plaintext JSON or lazy binary payload preview; no transformation/XOR.</summary>
 public sealed class MiHoYoBinDataPreview : IAssetPreviewProvider
@@ -19,3 +19,4 @@ public sealed class MiHoYoBinDataPreview : IAssetPreviewProvider
         return AssetPreview.Text(new PreviewBinaryDocument(data.Payload), $"MiHoYoBinData payload — {data.Payload.Length} bytes");
     }
 }
+

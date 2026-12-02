@@ -55,11 +55,11 @@ public sealed partial class MainForm
 
     private async Task ExportLive2DAsync(IReadOnlyCollection<AssetEntry>? selectedEntries)
     {
-        if (_busy || _closing) { _statusLabel.Text = "Abort the current operation first."; return; }
+        if (_busy || _closing) { _statusLabel.Text = AppI18n.T("app.error.abortFirst"); return; }
         var catalog = _catalog;
         var session = _session;
-        if (catalog is null || session is null) { _statusLabel.Text = "Open a game folder first."; return; }
-        if (selectedEntries is { Count: 0 }) { _statusLabel.Text = "No assets selected."; return; }
+        if (catalog is null || session is null) { _statusLabel.Text = AppI18n.T("app.error.openGameFolder"); return; }
+        if (selectedEntries is { Count: 0 }) { _statusLabel.Text = AppI18n.T("app.error.noAssetsSelected"); return; }
 
         using var dialog = new FolderBrowserDialog
         {
@@ -76,14 +76,15 @@ public sealed partial class MainForm
         _progressBar.Maximum = 1;
         _progressBar.Value = 0;
         _statusLabel.Text = selectedEntries is null
-            ? "Scanning Live2D models..."
-            : "Scanning selected Live2D MonoBehaviours...";
+            ? AppI18n.T("app.live2d.scanningAll")
+            : AppI18n.T("app.live2d.scanningSelected");
         using var progress = new SampledProgress<Live2DProgress>(value =>
         {
             if (IsDisposed || _closing) return;
             _progressBar.Maximum = Math.Max(1, value.Total);
             _progressBar.Value = Math.Clamp(value.Completed, 0, Math.Max(1, value.Total));
-            _statusLabel.Text = $"Live2D {value.Completed}/{value.Total}" + (value.Model is null ? string.Empty : " · " + value.Model);
+            _statusLabel.Text = AppI18n.T("app.live2d.progress", value.Completed, value.Total,
+                value.Model is null ? string.Empty : value.Model);
         }, static (left, right) => left.Completed.CompareTo(right.Completed));
         try
         {
@@ -96,21 +97,21 @@ public sealed partial class MainForm
                 }, session.Diagnostics, progress, workerToken), token).ConfigureAwait(true);
             progress.Dispose();
             _statusLabel.Text = summary.ModelCount == 0
-                ? "No Live2D models found."
-                : $"Live2D done: {summary.ModelCount} models, {summary.FileCount} files.";
+                ? AppI18n.T("app.live2d.noneFound")
+                : AppI18n.T("app.live2d.done", summary.ModelCount, summary.FileCount);
             if (summary.ModelCount == 0)
                 MessageBox.Show(this,
                     selectedEntries is null
-                        ? "No Live2D models were found. Open the whole game folder so MonoScripts and scene files are loaded together."
-                        : "No Live2D model was found in the selected MonoBehaviours. Select a CubismModel or one of its child components.",
-                    "Live2D", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ? AppI18n.T("app.live2d.noneAll")
+                        : AppI18n.T("app.live2d.noneSelected"),
+                    AppI18n.T("app.advanced.cubism"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-        catch (OperationCanceledException) { _statusLabel.Text = "Live2D export canceled."; }
+        catch (OperationCanceledException) { _statusLabel.Text = AppI18n.T("app.live2d.canceled"); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or NotSupportedException or OverflowException)
         {
             progress.Dispose();
-            ShowError("Live2D export failed", ex.Message);
+            ShowError(AppI18n.T("app.live2d.failed"), ex.Message);
         }
         finally { progress.Dispose(); EndOperation(); ScheduleMemoryReclaim(); }
     }
@@ -123,11 +124,11 @@ public sealed partial class MainForm
 
     private async Task ExportSpineAsync(IReadOnlyCollection<AssetEntry>? selectedEntries)
     {
-        if (_busy || _closing) { _statusLabel.Text = "Abort the current operation first."; return; }
+        if (_busy || _closing) { _statusLabel.Text = AppI18n.T("app.error.abortFirst"); return; }
         var catalog = _catalog;
         var session = _session;
-        if (catalog is null || session is null) { _statusLabel.Text = "Open a game folder first."; return; }
-        if (selectedEntries is { Count: 0 }) { _statusLabel.Text = "No assets selected."; return; }
+        if (catalog is null || session is null) { _statusLabel.Text = AppI18n.T("app.error.openGameFolder"); return; }
+        if (selectedEntries is { Count: 0 }) { _statusLabel.Text = AppI18n.T("app.error.noAssetsSelected"); return; }
 
         using var dialog = new FolderBrowserDialog
         {
@@ -144,14 +145,15 @@ public sealed partial class MainForm
         _progressBar.Maximum = 1;
         _progressBar.Value = 0;
         _statusLabel.Text = selectedEntries is null
-            ? "Scanning Spine models..."
-            : "Scanning selected Spine MonoBehaviours...";
+            ? AppI18n.T("app.spine.scanningAll")
+            : AppI18n.T("app.spine.scanningSelected");
         using var progress = new SampledProgress<SpineProgress>(value =>
         {
             if (IsDisposed || _closing) return;
             _progressBar.Maximum = Math.Max(1, value.Total);
             _progressBar.Value = Math.Clamp(value.Completed, 0, Math.Max(1, value.Total));
-            _statusLabel.Text = $"Spine {value.Completed}/{value.Total}" + (value.Model is null ? string.Empty : " · " + value.Model);
+            _statusLabel.Text = AppI18n.T("app.spine.progress", value.Completed, value.Total,
+                value.Model is null ? string.Empty : value.Model);
         }, static (left, right) => left.Completed.CompareTo(right.Completed));
         try
         {
@@ -166,21 +168,21 @@ public sealed partial class MainForm
                 }, session.Diagnostics, progress, workerToken), token).ConfigureAwait(true);
             progress.Dispose();
             _statusLabel.Text = summary.ModelCount == 0
-                ? "No Spine models found."
-                : $"Spine done: {summary.ModelCount} models, {summary.FileCount} files.";
+                ? AppI18n.T("app.spine.noneFound")
+                : AppI18n.T("app.spine.done", summary.ModelCount, summary.FileCount);
             if (summary.ModelCount == 0)
                 MessageBox.Show(this,
                     selectedEntries is null
-                        ? "No Spine models were found. Open the whole game folder so SkeletonDataAsset, AtlasAsset and their TextAssets are loaded together."
-                        : "No Spine model was found in the selected MonoBehaviours. Select a SkeletonDataAsset.",
-                    "Spine", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ? AppI18n.T("app.spine.noneAll")
+                        : AppI18n.T("app.spine.noneSelected"),
+                    AppI18n.T("app.advanced.spine"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-        catch (OperationCanceledException) { _statusLabel.Text = "Spine export canceled."; }
+        catch (OperationCanceledException) { _statusLabel.Text = AppI18n.T("app.spine.canceled"); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or NotSupportedException or OverflowException)
         {
             progress.Dispose();
-            ShowError("Spine export failed", ex.Message);
+            ShowError(AppI18n.T("app.spine.failed"), ex.Message);
         }
         finally { progress.Dispose(); EndOperation(); ScheduleMemoryReclaim(); }
     }
@@ -192,7 +194,7 @@ public sealed partial class MainForm
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
             SaveSettings();
-            _statusLabel.Text = "Export options updated.";
+            _statusLabel.Text = AppI18n.T("app.status.exportOptionsUpdated");
         }
     }
 
@@ -200,7 +202,7 @@ public sealed partial class MainForm
     {
         if (_busy || _closing)
         {
-            _statusLabel.Text = "Abort the current operation first.";
+            _statusLabel.Text = AppI18n.T("app.error.abortFirst");
             return;
         }
 
@@ -208,7 +210,7 @@ public sealed partial class MainForm
         var catalog = _catalog;
         if (session is null || catalog is null)
         {
-            _statusLabel.Text = "Open a file or folder first.";
+            _statusLabel.Text = AppI18n.T("app.error.openFirst");
             return;
         }
 
@@ -221,7 +223,7 @@ public sealed partial class MainForm
         };
         if (entries.Count == 0)
         {
-            _statusLabel.Text = "No assets selected.";
+            _statusLabel.Text = AppI18n.T("app.error.noAssetsSelected");
             return;
         }
 
@@ -229,7 +231,7 @@ public sealed partial class MainForm
         if (_closing || IsDisposed) return;
         if (_busy || !ReferenceEquals(_session, session) || !ReferenceEquals(_catalog, catalog))
         {
-            _statusLabel.Text = "The loaded session changed while preparing export; try again.";
+            _statusLabel.Text = AppI18n.T("app.error.sessionChanged");
             return;
         }
 
@@ -269,6 +271,7 @@ public sealed partial class MainForm
             ModelTextureStorage = _settings.ModelTextureStorage,
             AnimatorExportFormat = _settings.AnimatorExportFormat,
             AudioClipExportFormat = _settings.AudioClipExportFormat,
+            Texture3DExportFormat = _settings.Texture3DExportFormat,
             FbxExporter = fbxExporter,
             Cache = _settings.Cache,
             AclDecoder = aclDecoder,
@@ -279,7 +282,7 @@ public sealed partial class MainForm
         _progressBar.Minimum = 0;
         _progressBar.Maximum = Math.Max(1, entries.Count);
         _progressBar.Value = 0;
-        _statusLabel.Text = $"[0/{entries.Count}] Preparing export ({mode})...";
+        _statusLabel.Text = AppI18n.T("app.export.preparing", 0, entries.Count, ExportModeText(mode));
         using var progress = new SampledProgress<AssetExportProgress>(value =>
         {
             if (IsDisposed || _closing) return;
@@ -288,8 +291,9 @@ public sealed partial class MainForm
             _progressBar.Value = Math.Clamp(value.Completed, 0, total);
             if (value.Stage == AssetExportStage.Planning)
             {
-                var planningName = value.Current is null ? string.Empty : " · " + value.Current.Name;
-                _statusLabel.Text = $"[{value.Completed}/{value.Total}] Planning output names{planningName}";
+                var planningName = value.Current is null ? string.Empty : value.Current.Name;
+                _statusLabel.Text = AppI18n.T("app.export.planning",
+                    value.Completed, value.Total, planningName);
                 return;
             }
 
@@ -297,7 +301,7 @@ public sealed partial class MainForm
             if (value.Current is null)
             {
                 if (value.Stage == AssetExportStage.Exporting && value.Completed == 0)
-                    _statusLabel.Text = $"[0/{value.Total}] Exporting...";
+                    _statusLabel.Text = AppI18n.T("app.export.exporting", 0, value.Total);
                 return;
             }
 
@@ -309,8 +313,8 @@ public sealed partial class MainForm
             var type = value.Current?.TypeName ?? string.Empty;
             var path = FormatExportPath(value.Path);
             var item = path.Length == 0 ? type : $"{type} -> {path}";
-            _statusLabel.Text = string.Create(CultureInfo.InvariantCulture,
-                $"[{value.Completed}/{value.Total}] {megabytesPerSecond:F3} MB/s ({exportsPerSecond:F3} EPS) {item}");
+            _statusLabel.Text = AppI18n.T("app.export.progress",
+                value.Completed, value.Total, megabytesPerSecond, exportsPerSecond, item);
         }, static (left, right) =>
         {
             var stage = left.Stage.CompareTo(right.Stage);
@@ -327,27 +331,25 @@ public sealed partial class MainForm
             }, cancellationToken).ConfigureAwait(true);
             progress.Dispose();
 
-            _statusLabel.Text =
-                $"Export done: {summary.Written} written, {summary.Duplicates} duplicate, " +
-                $"{summary.Skipped} skipped, {summary.Failed} failed.";
+            _statusLabel.Text = AppI18n.T("app.export.done",
+                summary.Written, summary.Duplicates, summary.Skipped, summary.Failed);
             UpdateDump(GetSelectedEntry());
             if (summary.Failed > 0)
             {
                 MessageBox.Show(this,
-                    $"Export finished with {summary.Failed} failure(s).\n" +
-                    "See Options > Debug > Diagnostics for details.",
-                    "Export", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    AppI18n.T("app.export.failedDetail", summary.Failed),
+                    AppI18n.T("app.menu.export"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         catch (OperationCanceledException)
         {
-            _statusLabel.Text = "Export canceled.";
+            _statusLabel.Text = AppI18n.T("app.export.canceled");
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or NotSupportedException or OverflowException or ObjectDisposedException)
         {
             progress.Dispose();
-            ShowError("Export failed", ex.Message);
+            ShowError(AppI18n.T("app.export.failed"), ex.Message);
         }
         finally
         {
@@ -356,6 +358,13 @@ public sealed partial class MainForm
             ScheduleMemoryReclaim();
         }
     }
+
+    private static string ExportModeText(ExportMode mode) => mode switch
+    {
+        ExportMode.Raw => AppI18n.T("export.mode.raw"),
+        ExportMode.Dump => AppI18n.T("export.mode.dump"),
+        _ => AppI18n.T("export.mode.export"),
+    };
 
     /// <summary>
     /// Status-bar path: keep the drive root and the complete file name, collapse every intermediate

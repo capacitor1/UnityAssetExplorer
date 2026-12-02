@@ -4,7 +4,7 @@ using UnityAssetExplorer.Core.Export;
 using UnityAssetExplorer.Core.IO;
 using UnityAssetExplorer.Core.Session;
 
-namespace UnityAssetExplorer.Core.Games.Genshin.Assets;
+namespace UnityAssetExplorer.Core.Games.Hoyoverse.Assets;
 
 /// <summary>Current GI payload export: JSON objects/arrays or byte-identical binary, never XOR.</summary>
 public sealed class MiHoYoBinDataExporter : IAssetExporter, IAssetExportPathProvider
@@ -44,3 +44,4 @@ public sealed class MiHoYoBinDataExporter : IAssetExporter, IAssetExportPathProv
         return ExportResult.FromWrite(entry, raw);
     }
 }
+

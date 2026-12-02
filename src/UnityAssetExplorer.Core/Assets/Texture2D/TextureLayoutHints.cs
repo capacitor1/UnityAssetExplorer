@@ -13,4 +13,10 @@ public static class TextureLayoutHints
     public const string HasIsCompressed = "texture.hasIsCompressed";
     /// <summary>A UInt32 external-mip-relative index precedes StreamingInfo when image data is external.</summary>
     public const string HasExternalMipRelativeIndex = "texture.hasExternalMipRelativeIndex";
+    /// <summary>GLTextureSettings carries an extra Int32 and alignment after its wrap modes.</summary>
+    public const string HasGlobalTrilinearSetting = "texture.hasGlobalTrilinearSetting";
+    /// <summary>The packing is aligned before the streaming-mipmaps boolean.</summary>
+    public const string AlignBeforeStreamingMipmaps = "texture.alignBeforeStreamingMipmaps";
+    /// <summary>The packing is aligned before <c>m_ImageCount</c>.</summary>
+    public const string AlignBeforeImageCount = "texture.alignBeforeImageCount";
 }

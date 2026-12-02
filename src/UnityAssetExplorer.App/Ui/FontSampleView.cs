@@ -16,7 +16,7 @@ namespace UnityAssetExplorer.App.Ui;
 internal sealed class FontSampleView : UserControl
 {
     private const float EmbeddedDefaultSize = 36f;
-    private const string EmbeddedSampleText = "The quick brown fox jumps over the lazy dog 0123456789";
+
 
     private readonly Label _title;
     private readonly Label _details;
@@ -71,7 +71,7 @@ internal sealed class FontSampleView : UserControl
         {
             AutoSize = true,
             Font = _titleFont,
-            Text = "Font",
+            Text = AppI18n.T("app.font.title"),
             Margin = new Padding(0, 0, 12, 0),
         };
         _details = new Label
@@ -98,8 +98,8 @@ internal sealed class FontSampleView : UserControl
 
         _smaller = MakeButton("A-");
         _larger = MakeButton("A+");
-        _background = MakeButton("Background...");
-        _reset = MakeButton("Reset");
+        _background = MakeButton(AppI18n.T("app.font.background"));
+        _reset = MakeButton(AppI18n.T("common.reset"));
         _sizeLabel = new Label
         {
             AutoSize = false,
@@ -145,7 +145,7 @@ internal sealed class FontSampleView : UserControl
         inputRow.Controls.Add(new Label
         {
             AutoSize = true,
-            Text = "Sample text:",
+            Text = AppI18n.T("app.font.sampleLabel"),
             TextAlign = ContentAlignment.MiddleLeft,
             Margin = new Padding(0, 0, 8, 0),
             Anchor = AnchorStyles.Left,
@@ -189,14 +189,14 @@ internal sealed class FontSampleView : UserControl
         _reset.Click += (_, _) => ResetPreview();
         _input.TextChanged += (_, _) => _canvas.Invalidate();
 
-        _tooltip.SetToolTip(_smaller, "Smaller sample size");
-        _tooltip.SetToolTip(_larger, "Larger sample size");
-        _tooltip.SetToolTip(_bold, "Bold (embedded fonts only)");
-        _tooltip.SetToolTip(_italic, "Italic (embedded fonts only)");
-        _tooltip.SetToolTip(_underline, "Underline (embedded fonts only)");
-        _tooltip.SetToolTip(_background, "Choose the preview background color");
-        _tooltip.SetToolTip(_reset, "Reset size, style and sample text");
-        _tooltip.SetToolTip(_input, "Type any text to test the font");
+        _tooltip.SetToolTip(_smaller, AppI18n.T("app.font.smaller"));
+        _tooltip.SetToolTip(_larger, AppI18n.T("app.font.larger"));
+        _tooltip.SetToolTip(_bold, AppI18n.T("app.font.bold"));
+        _tooltip.SetToolTip(_italic, AppI18n.T("app.font.italic"));
+        _tooltip.SetToolTip(_underline, AppI18n.T("app.font.underline"));
+        _tooltip.SetToolTip(_background, AppI18n.T("app.font.backgroundTip"));
+        _tooltip.SetToolTip(_reset, AppI18n.T("app.font.resetTip"));
+        _tooltip.SetToolTip(_input, AppI18n.T("app.font.inputTip"));
     }
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -233,7 +233,7 @@ internal sealed class FontSampleView : UserControl
     {
         ArgumentNullException.ThrowIfNull(font);
         ReleaseFont();
-        _title.Text = "Font: " + font.Name;
+        _title.Text = AppI18n.T("app.font.titleWithName", font.Name);
         _error = null;
         try
         {
@@ -243,7 +243,7 @@ internal sealed class FontSampleView : UserControl
                 _glyphs = [.. font.Glyphs];
                 _glyphMap = new Dictionary<uint, FontGlyph>(_glyphs.Length);
                 foreach (var glyph in _glyphs) _glyphMap[glyph.Index] = glyph;
-                var atlas = font.Atlas ?? throw new InvalidDataException("Bitmap font atlas is missing.");
+                var atlas = font.Atlas ?? throw new InvalidDataException(AppI18n.T("app.font.atlasMissing"));
                 _atlasWidth = atlas.Width;
                 _atlasHeight = atlas.Height;
                 // BitmapFactory converts RGBA to BGRA in place; clone because the preview owns the array.
@@ -262,14 +262,14 @@ internal sealed class FontSampleView : UserControl
                 _collection = new PrivateFontCollection();
                 _collection.AddMemoryFont(_memory, length);
                 _family = _collection.Families.FirstOrDefault()
-                    ?? throw new InvalidDataException("The embedded font does not contain a font family.");
+                    ?? throw new InvalidDataException(AppI18n.T("app.font.noFamily"));
                 _size = EmbeddedDefaultSize;
                 _bold.Enabled = _italic.Enabled = _underline.Enabled = true;
                 _bold.Checked = false;
                 _italic.Checked = false;
                 _underline.Checked = false;
                 _style = FontStyle.Regular;
-                _input.Text = EmbeddedSampleText;
+                _input.Text = AppI18n.T("app.font.sampleText");
             }
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or InvalidDataException or
@@ -277,7 +277,7 @@ internal sealed class FontSampleView : UserControl
         {
             // One unreadable font must not take down the preview; draw the reason instead.
             ReleaseFont();
-            _title.Text = "Font: " + font.Name;
+            _title.Text = AppI18n.T("app.font.titleWithName", font.Name);
             _error = ex.Message;
         }
 
@@ -288,7 +288,7 @@ internal sealed class FontSampleView : UserControl
     public void Clear()
     {
         ReleaseFont();
-        _title.Text = "Font";
+        _title.Text = AppI18n.T("app.font.title");
         _details.Text = string.Empty;
         _input.Text = string.Empty;
         _error = null;
@@ -356,7 +356,7 @@ internal sealed class FontSampleView : UserControl
         _italic.Checked = false;
         _underline.Checked = false;
         _style = FontStyle.Regular;
-        _input.Text = _bitmap ? BuildGlyphSample() : EmbeddedSampleText;
+        _input.Text = _bitmap ? BuildGlyphSample() : AppI18n.T("app.font.sampleText");
         UpdateSizeLabel();
         _canvas.Invalidate();
     }
@@ -541,7 +541,7 @@ internal sealed class FontSampleView : UserControl
         {
             if (_position > _length - buffer.Length)
             {
-                throw new EndOfStreamException("Font payload does not fit the allocated block.");
+                throw new EndOfStreamException(AppI18n.T("app.font.payloadBlock"));
             }
 
             Marshal.Copy(buffer.ToArray(), 0, _start + checked((int)_position), buffer.Length);

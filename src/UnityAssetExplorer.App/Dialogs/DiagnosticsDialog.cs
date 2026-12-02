@@ -27,7 +27,7 @@ internal sealed class DiagnosticsDialog : Form
         _diagnostics = [.. diagnostics];
         _trace = trace is null ? [] : [.. trace];
         Icon = AppIcon.Value;
-        Text = "Diagnostics";
+        Text = AppI18n.T("app.dialog.diagnostics");
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(1120, 600);
         MinimumSize = new Size(680, 360);
@@ -43,10 +43,10 @@ internal sealed class DiagnosticsDialog : Form
             BackColor = SystemColors.Window,
         };
         list.Columns.AddRange([
-            new ColumnHeader { Text = "Time", Width = 165 },
-            new ColumnHeader { Text = "Severity", Width = 80 },
-            new ColumnHeader { Text = "Thread", Width = 70 },
-            new ColumnHeader { Text = "Message", Width = 1200 },
+            new ColumnHeader { Text = AppI18n.T("app.diagnostics.time"), Width = 165 },
+            new ColumnHeader { Text = AppI18n.T("app.diagnostics.severity"), Width = 80 },
+            new ColumnHeader { Text = AppI18n.T("app.diagnostics.thread"), Width = 70 },
+            new ColumnHeader { Text = AppI18n.T("app.diagnostics.message"), Width = 1200 },
         ]);
 
         var detail = new TextBox
@@ -88,7 +88,7 @@ internal sealed class DiagnosticsDialog : Form
         };
         list.ShowItemToolTips = true;
 
-        var copy = new Button { Text = "Copy", Dock = DockStyle.Right, Width = 90 };
+        var copy = new Button { Text = AppI18n.T("app.diagnostics.copy"), Dock = DockStyle.Right, Width = 90 };
         copy.Click += (_, _) =>
         {
             if (detail.TextLength == 0) return;
@@ -99,13 +99,13 @@ internal sealed class DiagnosticsDialog : Form
             }
         };
 
-        var export = new Button { Text = "Export JSON...", Dock = DockStyle.Right, Width = 110 };
+        var export = new Button { Text = AppI18n.T("app.diagnostics.exportJson"), Dock = DockStyle.Right, Width = 110 };
         export.Click += (_, _) => ExportJson(diagnostics.Count);
 
         var detailHeader = new Panel { Dock = DockStyle.Top, Height = 30 };
         detailHeader.Controls.Add(new Label
         {
-            Text = "Selected diagnostic / trace",
+            Text = AppI18n.T("app.diagnostics.selected"),
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(4, 0, 0, 0),
@@ -136,7 +136,7 @@ internal sealed class DiagnosticsDialog : Form
         split.Panel2.Controls.Add(detail);
         split.Panel2.Controls.Add(detailHeader);
 
-        var close = new Button { Text = "Close", DialogResult = DialogResult.OK, Dock = DockStyle.Right, Width = 90 };
+        var close = new Button { Text = AppI18n.T("common.close"), DialogResult = DialogResult.OK, Dock = DockStyle.Right, Width = 90 };
         var buttons = new Panel { Dock = DockStyle.Bottom, Height = 38, Padding = new Padding(4) };
         buttons.Controls.Add(close);
         AcceptButton = close;
@@ -183,8 +183,9 @@ internal sealed class DiagnosticsDialog : Form
         if (!string.IsNullOrEmpty(diagnostic.File) || diagnostic.Offset >= 0)
         {
             builder.Append(Environment.NewLine)
-                .Append("at ")
-                .Append(diagnostic.File ?? "<unknown>");
+                .Append(AppI18n.T("app.diagnostics.at"))
+                .Append(' ')
+                .Append(diagnostic.File ?? AppI18n.T("common.unknown"));
             if (diagnostic.Offset >= 0) builder.Append(" @0x").Append(diagnostic.Offset.ToString("X", CultureInfo.InvariantCulture));
         }
 
@@ -205,7 +206,7 @@ internal sealed class DiagnosticsDialog : Form
     {
         using var dialog = new SaveFileDialog
         {
-            Filter = "JSON report|*.json|All files|*.*",
+            Filter = AppI18n.T("app.diagnostics.jsonFilter"),
             DefaultExt = "json",
             FileName = $"diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.json",
             RestoreDirectory = true,
@@ -216,14 +217,15 @@ internal sealed class DiagnosticsDialog : Form
         try
         {
             DiagnosticReport.WriteJsonFile(dialog.FileName, _diagnostics, _trace);
-            MessageBox.Show(this, $"Diagnostics report written to:\r\n{dialog.FileName}\r\n\r\n{diagnosticCount} findings, {_trace.Length} trace events.",
-                "Export complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, AppI18n.T("app.diagnostics.exportDone",
+                    dialog.FileName, diagnosticCount, _trace.Length),
+                AppI18n.T("app.diagnostics.exportComplete"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or
             ArgumentException or JsonException)
         {
-            MessageBox.Show(this, "The diagnostics report could not be written:\r\n" + ex.Message,
-                "Export failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, AppI18n.T("app.diagnostics.exportFailed", ex.Message),
+                AppI18n.T("app.diagnostics.exportFailedTitle"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

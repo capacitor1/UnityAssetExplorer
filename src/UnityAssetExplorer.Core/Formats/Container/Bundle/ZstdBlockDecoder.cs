@@ -22,7 +22,7 @@ public static class ZstdBlockDecoder
         var output = new byte[destination.Length];
         using (var sink = new MemoryStream(output))
         {
-            Decompress(input, destination.Length, sink);
+            DecompressCore(input, destination.Length, sink, default, default);
         }
 
         output.CopyTo(destination);
@@ -37,7 +37,7 @@ public static class ZstdBlockDecoder
         ArgumentOutOfRangeException.ThrowIfNegative(length);
 
         using var input = new MemoryStream(source, 0, length, writable: false);
-        Decompress(input, uncompressedSize, destination);
+        DecompressCore(input, uncompressedSize, destination, default, default);
     }
 
     /// <summary>Streams a source slice without a compressed-block array.</summary>
@@ -45,17 +45,31 @@ public static class ZstdBlockDecoder
         CancellationToken cancellationToken = default)
     {
         using var input = new SourceReadStream(source, cancellationToken);
-        Decompress(input, uncompressedSize, destination, cancellationToken);
+        DecompressCore(input, uncompressedSize, destination, default, cancellationToken);
     }
 
-    private static void Decompress(Stream input, long uncompressedSize, Stream destination,
-        CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Streams one zstd frame whose matches may reference a preset dictionary. The dictionary is
+    /// history only and is never written to the destination.
+    /// </summary>
+    public static void Decompress(IRandomAccessSource source, long uncompressedSize, Stream destination,
+        ReadOnlySpan<byte> dictionary, CancellationToken cancellationToken = default)
     {
-        using var decompressor = new DecompressionStream(input);
+        using var input = new SourceReadStream(source, cancellationToken);
+        DecompressCore(input, uncompressedSize, destination, dictionary, cancellationToken);
+    }
+
+    private static void DecompressCore(Stream input, long uncompressedSize, Stream destination,
+        ReadOnlySpan<byte> dictionary, CancellationToken cancellationToken = default)
+    {
+        using var decompressor = new Decompressor();
+        if (!dictionary.IsEmpty) decompressor.LoadDictionary(dictionary);
+        using var stream = new DecompressionStream(input, decompressor, 1 << 16,
+            checkEndOfStream: true, preserveDecompressor: true, leaveOpen: true);
         var buffer = new byte[1 << 16];
         var written = 0L;
         int read;
-        while ((read = decompressor.Read(buffer, 0, buffer.Length)) > 0)
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (read > uncompressedSize - written)
@@ -74,3 +88,5 @@ public static class ZstdBlockDecoder
         }
     }
 }
+
+

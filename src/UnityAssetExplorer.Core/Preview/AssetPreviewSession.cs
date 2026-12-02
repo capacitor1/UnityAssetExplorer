@@ -9,6 +9,7 @@ using UnityAssetExplorer.Core.Assets.Shader;
 using UnityAssetExplorer.Core.Assets.Sprite;
 using UnityAssetExplorer.Core.Assets.TextAsset;
 using UnityAssetExplorer.Core.Assets.Texture2D;
+using UnityAssetExplorer.Core.Assets.Texture3D;
 using UnityAssetExplorer.Core.Diagnostics;
 using UnityAssetExplorer.Core.Export;
 using UnityAssetExplorer.Core.Formats.TypeTree;
@@ -36,7 +37,7 @@ public sealed class AssetPreviewSession
         _disassembler = disassembler;
         _sharedExports = sharedExports;
         _sharedCache = sharedCache;
-        IAssetPreviewProvider[] providers = [new Texture2DPreview(), new SpritePreview(), new TextAssetPreview(),
+        IAssetPreviewProvider[] providers = [new Texture2DPreview(), new Texture3DPreview(), new SpritePreview(), new TextAssetPreview(),
             new ShaderPreview(), new FontPreview(), new MaterialPreview(), new MonoBehaviourPreview(),
             new MonoScriptPreview(),
             new AnimationClipPreview(_options.AclDecoder), new AudioClipPreview(),

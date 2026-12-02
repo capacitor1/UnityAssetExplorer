@@ -64,7 +64,7 @@ internal sealed class ModelViewer : WinForms.UserControl
             TextAlign = System.Drawing.ContentAlignment.MiddleCenter,
             ForeColor = System.Drawing.SystemColors.ControlLightLight,
             BackColor = System.Drawing.SystemColors.ControlDark,
-            Text = "No 3D model.",
+            Text = AppI18n.T("app.model.none"),
         };
         Controls.Add(_message);
         _message.BringToFront();
@@ -74,7 +74,7 @@ internal sealed class ModelViewer : WinForms.UserControl
     {
         _scene = null;
         _root.Content = null;
-        _message.Text = "No 3D model.";
+        _message.Text = AppI18n.T("app.model.none");
         _message.Visible = true;
         _message.BringToFront();
     }
@@ -90,13 +90,13 @@ internal sealed class ModelViewer : WinForms.UserControl
         {
             _root.Content = BuildModel(scene);
             _message.Visible = !scene.HasGeometry;
-            _message.Text = scene.HasGeometry ? "No 3D model." : "This model has no renderable mesh.";
+            _message.Text = scene.HasGeometry ? AppI18n.T("app.model.none") : AppI18n.T("app.model.noMesh");
             if (!scene.HasGeometry) _message.BringToFront();
         }
         catch (Exception ex)
         {
             _root.Content = null;
-            _message.Text = "3D preview failed: " + ex.Message;
+            _message.Text = AppI18n.T("app.model.failed", ex.Message);
             _message.Visible = true;
             _message.BringToFront();
         }

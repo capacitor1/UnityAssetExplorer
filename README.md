@@ -7,24 +7,35 @@ streaming random-access core, per-asset vertical slices, and compile-time game p
 ## Features
 
 - Open standalone SerializedFiles, UnityFS AssetBundles, folders, gzip-compressed WebGL
-  `.data` files (UnityWebData) and supported private
-  containers such as Genshin `blk`/`mhy0`, Zenless Zone Zero `mhy0/mhy1` (`mhynewec`),
-  Honkai: Star Rail `ENCR` `.block` (live and CBT2), Arknights: Endfield VFS `.chk`,
-  Azure Promilia UnityCN bundles, GuiLongChao `.dab` units (private record and linked LZ4
-  blocks), generic Unity (CN) bundles with a selected UnityCN key, and UnityFS bundles whose
-  signature is preceded by a private prefix (the **Unity (FS Fake Header)** plugin scans for the
-  first `UnityFS`). Arknights bundles use a private data-block LZ4 variant selected by its own
-  plugin, and Honkai Impact 3rd files are concatenations of XORShift128-encrypted UnityFS units.
+  `.data` files (UnityWebData) and supported private containers such as Genshin
+  `blk`/`mhy0`, Zenless Zone Zero `mhy0/mhy1` (`mhynewec`), Honkai: Star Rail `ENCR`
+  `.block` (live and CBT2), Arknights: Endfield VFS `.chk`, Petit Planet encrypted `.blk`
+  bundles, Azure Promilia UnityCN bundles, GuiLongChao `.dab` units, generic Unity (CN)
+  bundles with a selected UnityCN key, and UnityFS bundles whose signature is preceded by a
+  private prefix (the **Unity (FS Fake Header)** plugin scans for the first `UnityFS`).
+  Arknights bundles use a private data-block LZ4 variant selected by its own plugin, and
+  Honkai Impact 3rd files are concatenations of XORShift128-encrypted UnityFS units.
 - Browse assets with search, type filters and a virtualized scene hierarchy.
-- Build offline **Maps** with the separate `UnityAssetExplorer.Map.exe`: SQLite snapshots store
-  plugin identity, source/asset SHA-256 hashes, object locators, containers and an object-level
-  reference graph. Maps can be browsed without game files; with the game files present, only the
-  selected container units are opened for export.
-- Preview textures, sprites, text, fonts, audio, video, 3D models and MonoScript source.
-  Audio stored in ISOBMFF (WebGL AAC) plays through the same WebView2 media viewer as video.
+- UI text comes from external `.tsv` sources (`storage/i18n`, shared by App and Map),
+  compiled to `.ulang` at publish time or by `tools/build-i18n.ps1`. English and Simplified
+  Chinese ship with the build, and `tools/UnityAssetExplorer.LangEditor` is the standalone
+  GUI/CLI `.ulang` editor and converter. Switching language takes effect after a restart.
+- Build offline **Maps** with the separate `UnityAssetExplorer.Map.exe`: SQLite snapshots
+  store plugin identity, source/asset SHA-256 hashes, object locators, containers and an
+  object-level reference graph. Maps can be browsed without game files; with the game files
+  present, only the selected container units are opened for export. Two maps can be compared
+  (**Diff Maps...**, with added/removed/changed rows in green/red/yellow), and an existing
+  map can be extended by re-indexing only added or changed sources
+  (**Rebuild Map (Incremental)...**).
+- Preview textures, sprites, text, fonts, audio, video, Texture3D volumes, 3D models and
+  MonoScript source. A Texture3D volume shows one depth slice at a time with a slice slider and
+  numeric index box, so deep volumes can be inspected (or flip-book compared) without a huge
+  filmstrip image. Audio stored in ISOBMFF (WebGL AAC) plays through the same WebView2 media
+  viewer as video.
 - Texture decoding includes BC1–BC7/BC6H, uncompressed formats, DXT Crunch, ETC1/ETC2/EAC
   (including 3DS ETC aliases), ASTC (including HDR), PVRTC, ATC and YUY2; optional
-  `Preserve HDR` writes Radiance `.hdr`.
+  `Preserve HDR` writes Radiance `.hdr`. Texture3D volumes export as DDS (default) or KTX2
+  with every mip level and slice; block-compressed volumes are decoded to RGBA8 first.
 - Export as PNG, atlas sprites, encoded audio named after its real container (FSB/MP4/WAV/Ogg/
   MP3) or decoded WAV, TTF/OTF fonts, original video, OBJ meshes,
   JSON materials/MonoBehaviours, reconstructed MonoScript C# from standard managed assemblies,
@@ -67,8 +78,9 @@ Create a framework-dependent, non-single-file release:
 # or double-click / run publish.cmd
 ```
 
-The publish script reads the version from `Directory.Build.props`, publishes to
-`dist/UnityAssetExplorer-<version>`, copies `README.md`, retains all license files under
+The publish script validates the language sources with `tools/check-i18n.ps1`, reads the version
+from `Directory.Build.props`, publishes to `dist/UnityAssetExplorer-<version>`, compiles the TSV
+sources into `storage/i18n/*.ulang`, copies `README.md`, retains all license files under
 `licenses/`, and creates `dist/UnityAssetExplorer-<version>-win-x64.zip`.
 Use `-NoZip` or `-Version <version>` when needed. The script performs no tests; publishing
 and testing are separate operations.
@@ -88,6 +100,8 @@ launches it from the **Map** menu and does not embed map logic.
    **Options → Select UnityCN Key** (or let the automatic prompt open it when loading without a key).
    Select **Unity (FS Fake Header)** for UnityFS bundles that carry a private prefix before the
    signature. Gzip-compressed WebGL `.data` files (UnityWebData) need no special profile.
+   Choose a language under **Options → Language**; newly added language files appear there
+   automatically.
 5. Use **Map → Build Map...** to create an offline `.uaemap`, or **Map → Open Map...** to browse
    an existing snapshot. The Map program can also be launched directly with
    `UnityAssetExplorer.Map.exe --open [map]` or
@@ -141,7 +155,7 @@ assembly folder.
 Spine's own serialized asset graph (`SkeletonDataAsset → atlasAssets → AtlasAsset`) and writes
 one folder per model under `Spine/<model>/`: the skeleton (JSON or binary `.skel`), the
 `.atlas`, and the page PNGs referenced by it. Plain TextAsset skel/atlas files can still be
-exported normally. GI Live's inline atlas (`Spine.Unity.SpineAtlasAsset.atlasText`) is handled
+exported normally. GI's inline atlas (`Spine.Unity.SpineAtlasAsset.atlasText`) is handled
 as a named layout; binary `.skel` files are detected from their version header. Other embedded
 MonoBehaviour variants are read through an exact TypeTree or the game's Managed assembly layout
 when available; no filename or payload-sniffing guesses are used.
@@ -155,7 +169,8 @@ Text-only previews do not draw this overlay.
 
 ## Settings and data
 
-- Settings: `<application directory>/storage/settings.json`.
+- App settings: `<application directory>/storage/settings.json`.
+- Map settings: `<application directory>/storage/map-settings.json`.
 - **Custom Unity Version** is session-only and is not stored in settings; it applies on the next
   load and is cleared whenever a different Game Plugin is selected. A game plugin's fixed version
   always wins and locks the editor.
@@ -164,6 +179,11 @@ Text-only previews do not draw this overlay.
   settings; the all-zero GUID means none, and non-GUID values are invalid settings. Add, edit
   or remove keys from **Options → Select UnityCN Key**; changes are written when you press OK.
   Publishing copies the repository seed list so the shipped app starts with the bundled keys.
+- Language files: `<application directory>/storage/i18n/*.ulang`, generated from the
+  repository's `storage/i18n/*.tsv` sources at publish time. The selected language GUID is
+  stored in settings; the all-zero GUID is English. A language file whose recommended version
+  differs from the program version only produces a warning. Missing keys are shown as
+  `i.some.key`.
 - A Managed assembly directory selected in Options is session-only and is not persisted.
   It is used read-only for MonoBehaviour layouts and MonoScript source reconstruction.
 - MonoScript source is decompiled from standard managed IL; IL2CPP or protected builds have
@@ -184,15 +204,18 @@ src/UnityAssetExplorer.Core/
   Formats/       standard Unity containers (UnityFS/GZIP/UnityWebData), SerializedFile and TypeTree
   Plugins/       IAssetTypePlugin registry, dispatch and AssetExtensionBag
   Games/         logical game plugins (Standard, Unity (FS Fake Header), Unity CN, Genshin,
-                 Honkai: Star Rail, Honkai: Star Rail CBT2, Honkai Impact 3rd,
+                 Petit Planet, Honkai: Star Rail, Honkai: Star Rail CBT2, Honkai Impact 3rd,
                  Arknights: Endfield, Arknights, Zenless Zone Zero, Azure Promilia, GuiLongChao)
   Assets/        per-type vertical slices and default Unity readers
   Export/        export orchestration, naming and path policy
   Preview/       UI-independent preview documents
   Session/       AssetSession, catalog and lifecycle
+src/UnityAssetExplorer.I18n/       read-only .ulang catalog and language service
 src/UnityAssetExplorer.App/        WinForms shell + WPF 3D/NAudio/WebView2 preview
+src/UnityAssetExplorer.Map/        separate Map WinForms app + SQLite .uaemap snapshots
 src/UnityAssetExplorer.Native/     optional native codec adapters
 src/UnityAssetExplorer.AclWorker/  console-only ACL host and build/publish integration
+tools/                             LangEditor and i18n build/check scripts
 licenses/                          project and third-party license files
 native/                            native binaries and their source/build notes
 docs/                              design, format and maintenance documentation

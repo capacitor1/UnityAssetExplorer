@@ -143,6 +143,11 @@ public sealed partial class Texture2DView
             cursor.ReadAlignedString(); // m_MipmapLimitGroupName
         }
 
+        if (entry.Hints.GetBool(TextureLayoutHints.AlignBeforeStreamingMipmaps))
+        {
+            cursor.Align(4);
+        }
+
         if (Field("m_StreamingMipmaps", entry.Hints.FindBool(TextureLayoutHints.HasStreamingMipmaps) ??
             (major > 2018 || (major == 2018 && minor >= 2))))
         {
@@ -160,6 +165,11 @@ public sealed partial class Texture2DView
         if (entry.Hints.GetBool(TextureLayoutHints.HasIsCompressed))
         {
             cursor.Skip(1); // m_IsCompressed
+            cursor.Align(4);
+        }
+
+        if (entry.Hints.GetBool(TextureLayoutHints.AlignBeforeImageCount))
+        {
             cursor.Align(4);
         }
 
@@ -184,6 +194,12 @@ public sealed partial class Texture2DView
         if (Field("m_TextureGroup", entry.Hints.FindBool(TextureLayoutHints.HasTextureGroup) ?? false))
         {
             cursor.Skip(4); // m_TextureGroup
+        }
+
+        if (entry.Hints.GetBool(TextureLayoutHints.HasGlobalTrilinearSetting))
+        {
+            cursor.Skip(4); // m_UseGlobalTrilinearSetting
+            cursor.Align(4);
         }
 
         if (major >= 3)

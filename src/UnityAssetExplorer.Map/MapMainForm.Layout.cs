@@ -3,6 +3,7 @@ namespace UnityAssetExplorer.Map;
 public sealed partial class MapMainForm
 {
     private MenuStrip _menu = null!;
+    private ToolStripMenuItem _languageMenu = null!;
     private ToolStrip _toolbar = null!;
     private ToolStripButton _openButton = null!;
     private ToolStripButton _buildButton = null!;
@@ -39,12 +40,12 @@ public sealed partial class MapMainForm
         MainMenuStrip = _menu;
 
         _toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, BackColor = SystemColors.MenuBar };
-        _openButton = ToolButton("Open Map...", (_, _) => OnOpenMap());
-        _buildButton = ToolButton("Build Map...", (_, _) => OnBuildMap());
-        _locateButton = ToolButton("Locate Sources...", (_, _) => OnLocateSources());
-        _exportButton = ToolButton("Export Selected", (_, _) => OnExportSelected());
-        _exportDependenciesButton = ToolButton("Export With Dependencies", (_, _) => OnExportSelectedWithDependencies());
-        _searchBox = new ToolStripTextBox { Width = 520, ToolTipText = "Search name, container or type" };
+        _openButton = ToolButton(MapI18n.T("map.action.openMap"), (_, _) => OnOpenMap());
+        _buildButton = ToolButton(MapI18n.T("map.action.buildMap"), (_, _) => OnBuildMap());
+        _locateButton = ToolButton(MapI18n.T("map.action.locateSources"), (_, _) => OnLocateSources());
+        _exportButton = ToolButton(MapI18n.T("map.action.exportSelected"), (_, _) => OnExportSelected());
+        _exportDependenciesButton = ToolButton(MapI18n.T("map.action.exportWithDependencies"), (_, _) => OnExportSelectedWithDependencies());
+        _searchBox = new ToolStripTextBox { Width = 520, ToolTipText = MapI18n.T("map.search.tooltip") };
         _searchBox.TextChanged += (_, _) => { _searchTimer.Stop(); _searchTimer.Start(); };
         _typeBox = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
         _typeBox.SelectedIndexChanged += (_, _) => ReloadQuery();
@@ -53,8 +54,8 @@ public sealed partial class MapMainForm
             new ToolStripSeparator(),
             _exportButton, _exportDependenciesButton,
             new ToolStripSeparator(),
-            new ToolStripLabel("Search"), _searchBox,
-            new ToolStripLabel("Type"), _typeBox,
+            new ToolStripLabel(MapI18n.T("map.search.label")), _searchBox,
+            new ToolStripLabel(MapI18n.T("map.type.label")), _typeBox,
         ]);
 
         _mainSplit = new SplitContainer
@@ -64,11 +65,11 @@ public sealed partial class MapMainForm
             TabStop = false,
         };
         _leftTabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(17, 3), SizeMode = TabSizeMode.Fixed };
-        var sourcesPage = new TabPage("Sources");
+        var sourcesPage = new TabPage(MapI18n.T("map.tab.sources"));
         _sourceTree = new TreeView { Dock = DockStyle.Fill, HideSelection = false, ShowNodeToolTips = true };
         _sourceTree.AfterSelect += (_, _) => OnSourceSelected();
         sourcesPage.Controls.Add(_sourceTree);
-        var containersPage = new TabPage("Containers");
+        var containersPage = new TabPage(MapI18n.T("map.tab.containers"));
         _containerTree = new TreeView { Dock = DockStyle.Fill, HideSelection = false, ShowNodeToolTips = true };
         _containerTree.AfterSelect += (_, _) => OnContainerSelected();
         containersPage.Controls.Add(_containerTree);
@@ -93,13 +94,13 @@ public sealed partial class MapMainForm
             UseCompatibleStateImageBehavior = false,
         };
         _objectList.Columns.AddRange([
-            new ColumnHeader { Text = "Name", Width = 280 },
-            new ColumnHeader { Text = "Type", Width = 120 },
-            new ColumnHeader { Text = "Container", Width = 340 },
-            new ColumnHeader { Text = "Source", Width = 220 },
-            new ColumnHeader { Text = "PathID", Width = 120 },
-            new ColumnHeader { Text = "Size", Width = 90, TextAlign = HorizontalAlignment.Right },
-            new ColumnHeader { Text = "Hash", Width = 160 },
+            new ColumnHeader { Text = MapI18n.T("common.name"), Width = 280 },
+            new ColumnHeader { Text = MapI18n.T("common.type"), Width = 120 },
+            new ColumnHeader { Text = MapI18n.T("common.container"), Width = 340 },
+            new ColumnHeader { Text = MapI18n.T("common.source"), Width = 220 },
+            new ColumnHeader { Text = MapI18n.T("common.pathId"), Width = 120 },
+            new ColumnHeader { Text = MapI18n.T("common.size"), Width = 90, TextAlign = HorizontalAlignment.Right },
+            new ColumnHeader { Text = MapI18n.T("common.hash"), Width = 160 },
         ]);
         _objectList.RetrieveVirtualItem += OnRetrieveVirtualItem;
         _objectList.SelectedIndexChanged += (_, _) => OnObjectSelectionChanged();
@@ -111,30 +112,30 @@ public sealed partial class MapMainForm
         _referencedByList = DetailsView();
         _mapInfoList = DetailsView();
         _detailList.Columns.AddRange([
-            new ColumnHeader { Text = "Field", Width = 160 },
-            new ColumnHeader { Text = "Value", Width = 880 },
+            new ColumnHeader { Text = MapI18n.T("common.field"), Width = 160 },
+            new ColumnHeader { Text = MapI18n.T("common.value"), Width = 880 },
         ]);
         foreach (var list in new[] { _dependencyList, _referencedByList })
         {
             list.Columns.AddRange([
-                new ColumnHeader { Text = "Relation", Width = 160 },
-                new ColumnHeader { Text = "Name", Width = 260 },
-                new ColumnHeader { Text = "Type", Width = 120 },
-                new ColumnHeader { Text = "Container", Width = 300 },
-                new ColumnHeader { Text = "Resolved", Width = 90 },
+                new ColumnHeader { Text = MapI18n.T("common.relation"), Width = 160 },
+                new ColumnHeader { Text = MapI18n.T("common.name"), Width = 260 },
+                new ColumnHeader { Text = MapI18n.T("common.type"), Width = 120 },
+                new ColumnHeader { Text = MapI18n.T("common.container"), Width = 300 },
+                new ColumnHeader { Text = MapI18n.T("common.resolved"), Width = 90 },
             ]);
         }
         _mapInfoList.Columns.AddRange([
-            new ColumnHeader { Text = "Field", Width = 200 },
-            new ColumnHeader { Text = "Value", Width = 840 },
+            new ColumnHeader { Text = MapI18n.T("common.field"), Width = 200 },
+            new ColumnHeader { Text = MapI18n.T("common.value"), Width = 840 },
         ]);
-        var detailsPage = new TabPage("Details");
+        var detailsPage = new TabPage(MapI18n.T("map.tab.details"));
         detailsPage.Controls.Add(_detailList);
-        var dependenciesPage = new TabPage("Dependencies");
+        var dependenciesPage = new TabPage(MapI18n.T("map.tab.dependencies"));
         dependenciesPage.Controls.Add(_dependencyList);
-        var referencedPage = new TabPage("Referenced By");
+        var referencedPage = new TabPage(MapI18n.T("map.tab.referencedBy"));
         referencedPage.Controls.Add(_referencedByList);
-        var infoPage = new TabPage("Map Info");
+        var infoPage = new TabPage(MapI18n.T("map.tab.mapInfo"));
         infoPage.Controls.Add(_mapInfoList);
         _detailsTabs.Controls.AddRange([detailsPage, dependenciesPage, referencedPage, infoPage]);
 
@@ -163,7 +164,7 @@ public sealed partial class MapMainForm
         _cancelButton = new Button
         {
             Dock = DockStyle.Fill,
-            Text = "Cancel",
+            Text = MapI18n.T("common.cancel"),
             AutoSize = true,
             Visible = false,
         };
@@ -185,7 +186,7 @@ public sealed partial class MapMainForm
         _progressPanel.Controls.Add(_progressLabel, 1, 0);
         _progressPanel.Controls.Add(_cancelButton, 2, 0);
 
-        _statusLabel = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft, Text = "Open or build a map." };
+        _statusLabel = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft, Text = MapI18n.T("map.status.start") };
         _selectionLabel = new ToolStripStatusLabel { Text = string.Empty };
         _statusStrip = new StatusStrip { BackColor = SystemColors.MenuBar };
         _statusStrip.Items.Add(_statusLabel);
@@ -203,31 +204,33 @@ public sealed partial class MapMainForm
 
     private ToolStripMenuItem BuildFileMenu()
     {
-        var file = new ToolStripMenuItem("File");
-        var open = new ToolStripMenuItem("Open Map...", null, (_, _) => OnOpenMap());
-        var build = new ToolStripMenuItem("Build Map...", null, (_, _) => OnBuildMap());
-        var locate = new ToolStripMenuItem("Locate Sources...", null, (_, _) => OnLocateSources());
-        var export = new ToolStripMenuItem("Export Selected...", null, (_, _) => OnExportSelected());
-        var exportDeps = new ToolStripMenuItem("Export Selected With Dependencies...", null,
+        var file = new ToolStripMenuItem(MapI18n.T("map.menu.file"));
+        var open = new ToolStripMenuItem(MapI18n.T("map.action.openMap"), null, (_, _) => OnOpenMap());
+        var build = new ToolStripMenuItem(MapI18n.T("map.action.buildMap"), null, (_, _) => OnBuildMap());
+        var rebuild = new ToolStripMenuItem(MapI18n.T("map.action.rebuildMap"), null, (_, _) => OnRebuildMap());
+        var diff = new ToolStripMenuItem(MapI18n.T("map.action.diffMaps"), null, (_, _) => OnDiffMaps());
+        var locate = new ToolStripMenuItem(MapI18n.T("map.action.locateSources"), null, (_, _) => OnLocateSources());
+        var export = new ToolStripMenuItem(MapI18n.T("map.action.exportSelectedLong"), null, (_, _) => OnExportSelected());
+        var exportDeps = new ToolStripMenuItem(MapI18n.T("map.action.exportWithDependenciesLong"), null,
             (_, _) => OnExportSelectedWithDependencies());
-        var exit = new ToolStripMenuItem("Exit", null, (_, _) => Close());
+        var exit = new ToolStripMenuItem(MapI18n.T("common.exit"), null, (_, _) => Close());
         file.DropDownItems.AddRange([
-            open, build, locate, new ToolStripSeparator(), export, exportDeps,
-            new ToolStripSeparator(), exit,
+            open, build, rebuild, diff, new ToolStripSeparator(), locate,
+            new ToolStripSeparator(), export, exportDeps, new ToolStripSeparator(), exit,
         ]);
         return file;
     }
 
     private ToolStripMenuItem BuildViewMenu()
     {
-        var view = new ToolStripMenuItem("View");
-        var orphans = new ToolStripMenuItem("Show only orphan assets") { CheckOnClick = true };
+        var view = new ToolStripMenuItem(MapI18n.T("map.menu.view"));
+        var orphans = new ToolStripMenuItem(MapI18n.T("map.view.orphans")) { CheckOnClick = true };
         orphans.CheckedChanged += (_, _) =>
         {
             _filter = _filter with { OrphansOnly = orphans.Checked };
             ReloadQuery();
         };
-        var duplicates = new ToolStripMenuItem("Show only duplicate hashes") { CheckOnClick = true };
+        var duplicates = new ToolStripMenuItem(MapI18n.T("map.view.duplicates")) { CheckOnClick = true };
         duplicates.CheckedChanged += (_, _) =>
         {
             _filter = _filter with { DuplicatesOnly = duplicates.Checked };
@@ -237,27 +240,29 @@ public sealed partial class MapMainForm
             orphans,
             duplicates,
             new ToolStripSeparator(),
-            new ToolStripMenuItem("Refresh", null, (_, _) => ReloadQuery()),
-            new ToolStripMenuItem("Validate Sources...", null, (_, _) => OnValidateSources()),
+            new ToolStripMenuItem(MapI18n.T("common.refresh"), null, (_, _) => ReloadQuery()),
+            new ToolStripMenuItem(MapI18n.T("map.action.validateSources"), null, (_, _) => OnValidateSources()),
         ]);
         return view;
     }
 
     private ToolStripMenuItem BuildOptionsMenu()
     {
-        var options = new ToolStripMenuItem("Options");
-        var key = new ToolStripMenuItem("Select UnityCN Key...", null, (_, _) => OnSelectUnityCnKey());
-        options.DropDownItems.Add(key);
+        var options = new ToolStripMenuItem(MapI18n.T("map.menu.options"));
+        _languageMenu = new ToolStripMenuItem(MapI18n.T("map.menu.language"));
+        _languageMenu.DropDownOpening += (_, _) => RebuildLanguageMenu();
+        var key = new ToolStripMenuItem(MapI18n.T("map.action.selectUnityCnKey"), null, (_, _) => OnSelectUnityCnKey());
+        options.DropDownItems.AddRange([_languageMenu, new ToolStripSeparator(), key]);
         return options;
     }
 
     private ToolStripMenuItem BuildHelpMenu()
-    {        var help = new ToolStripMenuItem("Help");
-        help.DropDownItems.Add(new ToolStripMenuItem("About Map", null, (_, _) =>
+    {
+        var help = new ToolStripMenuItem(MapI18n.T("map.menu.help"));
+        help.DropDownItems.Add(new ToolStripMenuItem(MapI18n.T("map.action.about"), null, (_, _) =>
             MessageBox.Show(this,
-                "UnityAssetExplorer Map\nOffline asset snapshots with locators, hashes and a reference graph.\n\n" +
-                "Map files contain metadata only: no keys and no asset payload bytes.",
-                "About Map", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+                MapI18n.T("map.about.text"),
+                MapI18n.T("map.action.about"), MessageBoxButtons.OK, MessageBoxIcon.Information)));
         return help;
     }
 

@@ -3,7 +3,7 @@ using UnityAssetExplorer.Core.IO;
 using UnityAssetExplorer.Core.IO.Buffers;
 using UnityAssetExplorer.Core.Session;
 
-namespace UnityAssetExplorer.Core.Games.Genshin.Assets;
+namespace UnityAssetExplorer.Core.Games.Hoyoverse.Assets;
 
 /// <summary>Current GI binary payload. The asset is not NamedObject/TextAsset and has no payload XOR step.</summary>
 public sealed class MiHoYoBinDataView
@@ -33,3 +33,4 @@ public sealed class MiHoYoBinDataView
         return new(payload, length, (int)padding);
     }
 }
+

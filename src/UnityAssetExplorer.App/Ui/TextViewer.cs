@@ -35,8 +35,8 @@ internal sealed class TextViewer : Control
         Font = UiFonts.Mono;
         Cursor = Cursors.IBeam;
         TabStop = true;
-        var copy = new ToolStripMenuItem("Copy", null, (_, _) => CopySelection());
-        var all = new ToolStripMenuItem("Select all", null, (_, _) => SelectAllText());
+        var copy = new ToolStripMenuItem(AppI18n.T("app.text.copy"), null, (_, _) => CopySelection());
+        var all = new ToolStripMenuItem(AppI18n.T("app.text.selectAll"), null, (_, _) => SelectAllText());
         _menu.Items.AddRange([copy, all]);
         ContextMenuStrip = _menu;
         _initialized = true;

@@ -17,12 +17,18 @@ public sealed partial class MapMainForm : Form
     private bool _busy;
     private bool _exportEnabled;
 
-    public MapMainForm(MapLaunchOptions launch)
+    private readonly bool _languageSelectionExact;
+    private readonly IReadOnlyList<string> _languageWarnings;
+
+    internal MapMainForm(MapLaunchOptions launch, MapSettings settings, bool languageSelectionExact,
+        IReadOnlyList<string> languageWarnings)
     {
-        _settings = MapSettingsStore.Load();
+        _settings = settings;
         _launch = launch;
+        _languageSelectionExact = languageSelectionExact;
+        _languageWarnings = languageWarnings;
         BuildUi();
-        Text = "UnityAssetExplorer Map";
+        Text = MapI18n.T("map.app.title");
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1500, 850);
         MinimumSize = new Size(900, 520);
@@ -41,6 +47,10 @@ public sealed partial class MapMainForm : Form
         Shown += OnShown;
         FormClosing += OnFormClosing;
         UpdateActionState();
+        if (_languageWarnings.Count > 0)
+            _statusLabel.Text = string.Join(" | ", _languageWarnings);
+        else if (!_languageSelectionExact)
+            _statusLabel.Text = MapI18n.T("map.language.missing");
     }
 
     protected override void OnLoad(EventArgs e)
@@ -56,6 +66,7 @@ public sealed partial class MapMainForm : Form
 
     private void OnShown(object? sender, EventArgs e)
     {
+        ShowLanguageStartupWarning();
         if (_launch.OpenRequested)
         {
             if (!string.IsNullOrWhiteSpace(_launch.OpenPath) && File.Exists(_launch.OpenPath))
@@ -94,7 +105,7 @@ public sealed partial class MapMainForm : Form
         {
             e.Cancel = true;
             _operation?.Cancel();
-            _statusLabel.Text = "Canceling current operation...";
+            _statusLabel.Text = MapI18n.T("map.status.canceling");
             return;
         }
         _operation?.Cancel();
@@ -109,8 +120,8 @@ public sealed partial class MapMainForm : Form
         if (_busy) return;
         using var dialog = new OpenFileDialog
         {
-            Title = "Open Map",
-            Filter = "UnityAssetExplorer Map (*.uaemap)|*.uaemap|All files (*.*)|*.*",
+            Title = MapI18n.T("map.dialog.openMap"),
+            Filter = MapI18n.T("map.filter.map"),
             CheckFileExists = true,
         };
         if (!string.IsNullOrWhiteSpace(_settings.LastMapPath))
@@ -137,13 +148,15 @@ public sealed partial class MapMainForm : Form
             PopulateContainers();
             PopulateMapInfo();
             ReloadQuery();
-            Text = $"UnityAssetExplorer Map - {Path.GetFileName(path)}";
-            _statusLabel.Text = $"{reader.Info.PluginName} [{reader.Info.PluginId}] · {reader.Info.ObjectCount:N0} objects · " +
-                $"{(reader.Info.Complete ? "complete" : "INCOMPLETE")} · {reader.Info.CreatedUtc}";
+            Text = MapI18n.T("map.title.file", Path.GetFileName(path));
+            _statusLabel.Text = MapI18n.T("map.status.loaded",
+                reader.Info.PluginName, reader.Info.PluginId, reader.Info.ObjectCount,
+                reader.Info.Complete ? MapI18n.T("common.complete") : MapI18n.T("common.incomplete"),
+                reader.Info.CreatedUtc);
             if (!_exportEnabled)
                 MessageBox.Show(this,
-                    $"Map plugin '{reader.Info.PluginId}' is not implemented by this build. Browsing is available; export is disabled.",
-                    "Map Plugin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MapI18n.T("map.error.pluginNotImplemented", reader.Info.PluginId),
+                    MapI18n.T("map.dialog.plugin"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or Microsoft.Data.Sqlite.SqliteException)
@@ -152,7 +165,7 @@ public sealed partial class MapMainForm : Form
             _reader = null;
             _query?.Dispose();
             _query = null;
-            MessageBox.Show(this, ex.Message, "Open Map", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, ex.Message, MapI18n.T("map.dialog.openMap"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
@@ -164,7 +177,7 @@ public sealed partial class MapMainForm : Form
     private void PopulateTypes()
     {
         _typeBox.Items.Clear();
-        _typeBox.Items.Add(new TypeItem(null, "All types"));
+        _typeBox.Items.Add(new TypeItem(null, MapI18n.T("map.type.all")));
         if (_reader is null) { _typeBox.SelectedIndex = 0; return; }
         foreach (var type in _reader.Types
                      .OrderBy(static type => type.TypeName, StringComparer.OrdinalIgnoreCase)
@@ -179,7 +192,7 @@ public sealed partial class MapMainForm : Form
         try
         {
             _sourceTree.Nodes.Clear();
-            var root = new TreeNode("All sources") { Tag = null };
+            var root = new TreeNode(MapI18n.T("map.tree.allSources")) { Tag = null };
             _sourceTree.Nodes.Add(root);
             if (_reader is null) return;
             foreach (var source in _reader.Sources)
@@ -187,7 +200,8 @@ public sealed partial class MapMainForm : Form
                 var node = new TreeNode(source.RelativePath)
                 {
                     Tag = source.Id,
-                    ToolTipText = $"{source.RelativePath}\n{source.Size:N0} bytes\nSHA-256 {Convert.ToHexString(source.Hash)}",
+                    ToolTipText = MapI18n.T("map.source.tooltip", source.RelativePath, source.Size,
+                        Convert.ToHexString(source.Hash)),
                 };
                 root.Nodes.Add(node);
             }
@@ -205,7 +219,7 @@ public sealed partial class MapMainForm : Form
         try
         {
             _containerTree.Nodes.Clear();
-            var root = new TreeNode("All containers") { Tag = null };
+            var root = new TreeNode(MapI18n.T("map.tree.allContainers")) { Tag = null };
             _containerTree.Nodes.Add(root);
             if (_reader is null) return;
             var byPath = new Dictionary<string, TreeNode>(StringComparer.OrdinalIgnoreCase);
@@ -225,7 +239,8 @@ public sealed partial class MapMainForm : Form
                     }
                     parent = node;
                 }
-                parent.ToolTipText = $"{container.Path}\n{container.ObjectCount:N0} objects · {container.TotalSize:N0} bytes";
+                parent.ToolTipText = MapI18n.T("map.container.tooltip",
+                    container.Path, container.ObjectCount, container.TotalSize);
             }
             root.Expand();
         }
@@ -243,22 +258,22 @@ public sealed partial class MapMainForm : Form
             _mapInfoList.Items.Clear();
             if (_reader is null) return;
             var info = _reader.Info;
-            AddInfo("Map file", _settings.LastMapPath ?? string.Empty);
-            AddInfo("Format version", info.FormatVersion.ToString(CultureInfo.InvariantCulture));
-            AddInfo("Game plugin", $"{info.PluginName} [{info.PluginId}]");
-            AddInfo("Created (UTC)", info.CreatedUtc);
-            AddInfo("Complete", info.Complete ? "yes" : "no (incomplete)");
-            AddInfo("Root path", _reader.RootPath);
-            AddInfo("Sources", info.SourceCount.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("Container units", info.UnitCount.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("Serialized files", info.FileCount.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("Objects", info.ObjectCount.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("References", info.ReferenceCount.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("Errors", info.ErrorCount.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("Warnings", info.WarningCount.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("Source bytes", info.TotalSourceBytes.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("Object bytes", info.TotalObjectBytes.ToString("N0", CultureInfo.InvariantCulture));
-            AddInfo("Hash", info.HashAlgorithm);
+            AddInfo(MapI18n.T("map.info.mapFile"), _settings.LastMapPath ?? string.Empty);
+            AddInfo(MapI18n.T("map.info.formatVersion"), info.FormatVersion.ToString(CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.gamePlugin"), $"{info.PluginName} [{info.PluginId}]");
+            AddInfo(MapI18n.T("map.info.created"), info.CreatedUtc);
+            AddInfo(MapI18n.T("map.info.complete"), info.Complete ? MapI18n.T("common.yes") : MapI18n.T("common.noIncomplete"));
+            AddInfo(MapI18n.T("map.info.rootPath"), _reader.RootPath);
+            AddInfo(MapI18n.T("map.info.sources"), info.SourceCount.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.units"), info.UnitCount.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.files"), info.FileCount.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.objects"), info.ObjectCount.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.references"), info.ReferenceCount.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.errors"), info.ErrorCount.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.warnings"), info.WarningCount.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.sourceBytes"), info.TotalSourceBytes.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.objectBytes"), info.TotalObjectBytes.ToString("N0", CultureInfo.InvariantCulture));
+            AddInfo(MapI18n.T("map.info.hash"), info.HashAlgorithm);
         }
         finally
         {
@@ -302,12 +317,13 @@ public sealed partial class MapMainForm : Form
             _query = _reader.CreateQuery(filter);
             _objectList.VirtualListSize = _query.Count;
             _objectList.Invalidate();
-            _statusLabel.Text = $"{_query.Count:N0} objects" +
-                (string.IsNullOrWhiteSpace(filter.Name) ? string.Empty : $" matching '{filter.Name}'");
+            _statusLabel.Text = string.IsNullOrWhiteSpace(filter.Name)
+                ? MapI18n.T("map.status.objects", _query.Count)
+                : MapI18n.T("map.status.objectsMatching", _query.Count, filter.Name);
         }
         catch (Microsoft.Data.Sqlite.SqliteException ex)
         {
-            _statusLabel.Text = "Search failed: " + ex.Message;
+            _statusLabel.Text = MapI18n.T("map.status.searchFailed", ex.Message);
             _objectList.VirtualListSize = 0;
         }
         ClearDetails();
@@ -338,7 +354,7 @@ public sealed partial class MapMainForm : Form
     {
         _selectionLabel.Text = _objectList.SelectedIndices.Count == 0
             ? string.Empty
-            : $"{_objectList.SelectedIndices.Count:N0} selected";
+            : MapI18n.T("map.status.selectedCount", _objectList.SelectedIndices.Count);
         UpdateActionState();
         if (_query is null || _objectList.SelectedIndices.Count != 1)
         {
@@ -357,17 +373,17 @@ public sealed partial class MapMainForm : Form
         try
         {
             _detailList.Items.Clear();
-            AddDetail("Name", row.DisplayName);
-            AddDetail("Type", $"{row.TypeName} [{row.ClassId}]");
-            AddDetail("PathID", row.PathId.ToString(CultureInfo.InvariantCulture));
-            AddDetail("Container", row.ContainerPath ?? string.Empty);
-            AddDetail("Source", row.SourcePath);
-            AddDetail("Source range", $"0x{row.SourceOffset:X} + 0x{row.SourceLength:X}");
-            AddDetail("Node", row.NodePath ?? string.Empty);
-            AddDetail("Node range", $"0x{row.NodeOffset:X} + 0x{row.NodeSize:X}");
-            AddDetail("Object range", $"0x{row.DataOffset:X} + 0x{row.DataSize:X}");
-            AddDetail("SHA-256", row.HashHex);
-            AddDetail("Exportable", row.Exportable ? "yes" : "no");
+            AddDetail(MapI18n.T("common.name"), row.DisplayName);
+            AddDetail(MapI18n.T("common.type"), $"{row.TypeName} [{row.ClassId}]");
+            AddDetail(MapI18n.T("common.pathId"), row.PathId.ToString(CultureInfo.InvariantCulture));
+            AddDetail(MapI18n.T("common.container"), row.ContainerPath ?? string.Empty);
+            AddDetail(MapI18n.T("common.source"), row.SourcePath);
+            AddDetail(MapI18n.T("map.detail.sourceRange"), $"0x{row.SourceOffset:X} + 0x{row.SourceLength:X}");
+            AddDetail(MapI18n.T("map.detail.node"), row.NodePath ?? string.Empty);
+            AddDetail(MapI18n.T("map.detail.nodeRange"), $"0x{row.NodeOffset:X} + 0x{row.NodeSize:X}");
+            AddDetail(MapI18n.T("map.detail.objectRange"), $"0x{row.DataOffset:X} + 0x{row.DataSize:X}");
+            AddDetail(MapI18n.T("map.detail.sha256"), row.HashHex);
+            AddDetail(MapI18n.T("map.detail.exportable"), row.Exportable ? MapI18n.T("common.yes") : MapI18n.T("common.no"));
         }
         finally
         {
@@ -402,7 +418,7 @@ public sealed partial class MapMainForm : Form
             item.SubItems.Add(reference.TargetName);
             item.SubItems.Add(reference.TargetType);
             item.SubItems.Add(reference.TargetContainer ?? string.Empty);
-            item.SubItems.Add(reference.Resolved ? "yes" : "unresolved");
+            item.SubItems.Add(reference.Resolved ? MapI18n.T("common.yes") : MapI18n.T("common.unresolved"));
             list.Items.Add(item);
         }
     }
@@ -436,7 +452,7 @@ public sealed partial class MapMainForm : Form
         if (Directory.Exists(_reader.RootPath)) dialog.SelectedPath = _reader.RootPath;
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         _reader.RootPath = dialog.SelectedPath;
-        _statusLabel.Text = "Source root: " + dialog.SelectedPath;
+        _statusLabel.Text = MapI18n.T("map.status.sourceRoot", dialog.SelectedPath);
         PopulateMapInfo();
         ReloadQuery();
     }
@@ -449,12 +465,12 @@ public sealed partial class MapMainForm : Form
         var token = BeginOperation(indeterminate: false);
         _progressBar.Maximum = Math.Max(1, sources.Count);
         _progressBar.Value = 0;
-        _progressLabel.Text = "Validating sources...";
+        _progressLabel.Text = MapI18n.T("map.status.validatingSources");
         var progress = new Progress<int>(value =>
         {
             if (IsDisposed) return;
             _progressBar.Value = Math.Clamp(value, 0, Math.Max(1, sources.Count));
-            _progressLabel.Text = $"Validating sources... {value:N0}/{sources.Count:N0}";
+            _progressLabel.Text = MapI18n.T("map.status.validatingSourcesCount", value, sources.Count);
         });
         IProgress<int> progressReporter = progress;
         try
@@ -475,21 +491,22 @@ public sealed partial class MapMainForm : Form
                 progressReporter.Report(sources.Count);
                 return (missing, changed);
             }, token).ConfigureAwait(true);
-            _statusLabel.Text = $"Sources: {sources.Count - result.missing.Count - result.changed.Count:N0} valid, " +
-                $"{result.missing.Count:N0} missing, {result.changed.Count:N0} size-changed";
+            _statusLabel.Text = MapI18n.T("map.status.sourceValidation",
+                sources.Count - result.missing.Count - result.changed.Count,
+                result.missing.Count, result.changed.Count);
             if (result.missing.Count > 0 || result.changed.Count > 0)
             {
                 MessageBox.Show(this,
-                    $"Missing: {result.missing.Count}\nSize changed: {result.changed.Count}\n\n" +
-                    "Use Locate Sources to point at the current game root, or rebuild the map.",
-                    "Validate Sources", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MapI18n.T("map.dialog.sourceValidation", result.missing.Count, result.changed.Count),
+                    MapI18n.T("map.dialog.validateSources"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
-        catch (OperationCanceledException) { _statusLabel.Text = "Source validation canceled."; }
+        catch (OperationCanceledException) { _statusLabel.Text = MapI18n.T("map.status.sourceValidationCanceled"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            MessageBox.Show(this, ex.Message, "Validate Sources", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            _statusLabel.Text = "Source validation failed.";
+            MessageBox.Show(this, ex.Message, MapI18n.T("map.dialog.validateSources"),
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _statusLabel.Text = MapI18n.T("map.status.sourceValidationFailed");
         }
         finally { EndOperation(); }
     }
@@ -502,6 +519,40 @@ public sealed partial class MapMainForm : Form
         await StartBuildAsync(dialog.Request).ConfigureAwait(true);
     }
 
+    private async void OnRebuildMap()
+    {
+        if (_busy) return;
+        if (_reader is null || string.IsNullOrWhiteSpace(_settings.LastMapPath) ||
+            !File.Exists(_settings.LastMapPath))
+        {
+            MessageBox.Show(this, MapI18n.T("map.error.openBaseMapFirst"), MapI18n.T("map.dialog.rebuildMap"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var initialRoot = Directory.Exists(_reader.RootPath) ? _reader.RootPath : _settings.LastBuildRoot;
+        MapBuildOptions request;
+        using (var dialog = new RebuildMapDialog(_reader.Info, _settings.LastMapPath,
+                   initialRoot, null, SelectedUnityCnKeyId))
+        {
+            if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Request is not { } selected) return;
+            request = selected;
+        }
+        await StartBuildAsync(request).ConfigureAwait(true);
+    }
+
+    private void OnDiffMaps()
+    {
+        if (_busy) return;
+        var oldPath = _reader is not null ? _settings.LastMapPath : _settings.LastDiffOldPath;
+        if (string.IsNullOrWhiteSpace(oldPath) || !File.Exists(oldPath)) oldPath = _settings.LastMapPath;
+        using var dialog = new MapDiffDialog(oldPath, _settings.LastDiffNewPath);
+        dialog.ShowDialog(this);
+        if (!string.IsNullOrWhiteSpace(dialog.OldPath)) _settings.LastDiffOldPath = dialog.OldPath;
+        if (!string.IsNullOrWhiteSpace(dialog.NewPath)) _settings.LastDiffNewPath = dialog.NewPath;
+        MapSettingsStore.Save(_settings);
+    }
+
     private Guid SelectedUnityCnKeyId
         => Guid.TryParse(_settings.UnityCnKeyId, out var id) ? id : Guid.Empty;
 
@@ -512,7 +563,8 @@ public sealed partial class MapMainForm : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         _settings.UnityCnKeyId = dialog.SelectedKeyId.ToString("D");
         MapSettingsStore.Save(_settings);
-        _statusLabel.Text = "UnityCN key: " + MapUnityCnKeyStore.Load().DisplayName(dialog.SelectedKeyId);
+        _statusLabel.Text = MapI18n.T("map.status.keySelected",
+            MapUnityCnKeyStore.Load().DisplayName(dialog.SelectedKeyId));
     }
 
     private byte[]? EnsureUnityCnKey()
@@ -520,8 +572,8 @@ public sealed partial class MapMainForm : Form
         var store = MapUnityCnKeyStore.Load();
         if (store.TryGetKey(SelectedUnityCnKeyId, out var key, out _)) return key;
         MessageBox.Show(this,
-            "This map uses Unity (CN). Select a 16-byte UnityCN key first.",
-            "UnityCN Key", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MapI18n.T("map.error.keyRequired"),
+            MapI18n.T("map.dialog.key"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         using var dialog = new UnityCnKeyPickerDialog(SelectedUnityCnKeyId);
         if (dialog.ShowDialog(this) != DialogResult.OK) return null;
         _settings.UnityCnKeyId = dialog.SelectedKeyId.ToString("D");
@@ -532,12 +584,12 @@ public sealed partial class MapMainForm : Form
     private async Task StartBuildAsync(MapBuildOptions request)
     {
         _settings.LastBuildRoot = request.RootPath;
-        _settings.LastPluginId = request.PluginId;
+        if (request.BaseMapPath is null) _settings.LastPluginId = request.PluginId;
         MapSettingsStore.Save(_settings);
         var token = BeginOperation(indeterminate: false);
         _progressBar.Maximum = 1;
         _progressBar.Value = 0;
-        _progressLabel.Text = "Building map...";
+        _progressLabel.Text = MapI18n.T("map.status.building");
         try
         {
             var progress = new Progress<MapBuildProgress>(value =>
@@ -550,15 +602,16 @@ public sealed partial class MapMainForm : Form
                     : $"{value.Stage} · {value.Current}";
             });
             await Task.Run(() => MapBuilder.Build(request, progress, token), token).ConfigureAwait(true);
-            _statusLabel.Text = "Map built: " + request.OutputPath;
+            _statusLabel.Text = MapI18n.T("map.status.built", request.OutputPath);
             LoadMap(request.OutputPath);
         }
-        catch (OperationCanceledException) { _statusLabel.Text = "Map build canceled."; }
+        catch (OperationCanceledException) { _statusLabel.Text = MapI18n.T("map.status.buildCanceled"); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or NotSupportedException or OverflowException or Microsoft.Data.Sqlite.SqliteException)
         {
-            MessageBox.Show(this, ex.Message, "Build Map", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            _statusLabel.Text = "Map build failed.";
+            MessageBox.Show(this, ex.Message, MapI18n.T("map.dialog.buildMap"),
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _statusLabel.Text = MapI18n.T("map.status.buildFailed");
         }
         finally { EndOperation(); }
     }
@@ -576,7 +629,7 @@ public sealed partial class MapMainForm : Form
             .ToArray();
         if (selected.Length == 0)
         {
-            _statusLabel.Text = "Select one or more map objects first.";
+            _statusLabel.Text = MapI18n.T("map.status.selectObjects");
             return;
         }
         byte[]? unityCnKey = null;
@@ -585,7 +638,7 @@ public sealed partial class MapMainForm : Form
             unityCnKey = EnsureUnityCnKey();
             if (unityCnKey is null)
             {
-                _statusLabel.Text = "UnityCN key is required for this map.";
+                _statusLabel.Text = MapI18n.T("map.status.keyRequired");
                 return;
             }
         }
@@ -599,7 +652,7 @@ public sealed partial class MapMainForm : Form
         var token = BeginOperation(indeterminate: false);
         _progressBar.Maximum = Math.Max(1, selected.Length);
         _progressBar.Value = 0;
-        _progressLabel.Text = "Exporting...";
+        _progressLabel.Text = MapI18n.T("map.status.exporting");
         try
         {
             var progress = new Progress<AssetExportProgress>(value =>
@@ -607,23 +660,27 @@ public sealed partial class MapMainForm : Form
                 if (IsDisposed) return;
                 _progressBar.Maximum = Math.Max(1, value.Total);
                 _progressBar.Value = Math.Clamp(value.Completed, 0, Math.Max(1, value.Total));
+                var stage = value.Stage == AssetExportStage.Planning
+                    ? MapI18n.T("map.export.stage.planning")
+                    : MapI18n.T("map.export.stage.exporting");
                 _progressLabel.Text = value.Current is null
-                    ? value.Stage.ToString()
-                    : $"{value.Stage} · {value.Current.TypeName} · {value.Current.Name}";
+                    ? stage
+                    : $"{stage} · {value.Current.TypeName} · {value.Current.Name}";
             });
             var summary = await Task.Run(() => MapExporter.Export(_reader, selected, options, progress, token), token).ConfigureAwait(true);
-            _statusLabel.Text = $"Export done: {summary.Written} written, {summary.Duplicates} duplicate, " +
-                $"{summary.Skipped} skipped, {summary.Failed} failed.";
+            _statusLabel.Text = MapI18n.T("map.status.exportDone",
+                summary.Written, summary.Duplicates, summary.Skipped, summary.Failed);
             if (summary.Failed > 0)
-                MessageBox.Show(this, $"Export finished with {summary.Failed} failure(s).", "Export Map",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, MapI18n.T("map.dialog.exportFailedCount", summary.Failed),
+                    MapI18n.T("map.dialog.exportMap"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
-        catch (OperationCanceledException) { _statusLabel.Text = "Export canceled."; }
+        catch (OperationCanceledException) { _statusLabel.Text = MapI18n.T("map.status.exportCanceled"); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or NotSupportedException or OverflowException or FileNotFoundException)
         {
-            MessageBox.Show(this, ex.Message, "Export Map", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            _statusLabel.Text = "Export failed.";
+            MessageBox.Show(this, ex.Message, MapI18n.T("map.dialog.exportMap"),
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _statusLabel.Text = MapI18n.T("map.status.exportFailed");
         }
         finally { EndOperation(); }
     }
@@ -679,7 +736,7 @@ public sealed partial class MapMainForm : Form
 
     private static string PluginName(string? pluginId)
     {
-        if (string.IsNullOrWhiteSpace(pluginId)) return "Unity (Standard)";
+        if (string.IsNullOrWhiteSpace(pluginId)) return MapI18n.T("map.plugin.standard");
         foreach (var descriptor in GamePluginRegistry.Descriptors)
             if (string.Equals(descriptor.Id, pluginId, StringComparison.Ordinal)) return descriptor.DisplayName;
         return pluginId;

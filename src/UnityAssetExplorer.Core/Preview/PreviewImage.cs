@@ -26,6 +26,18 @@ public interface IPreviewImageSource
     PreviewImagePixels ReadPixels(PreviewImageRequest request, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// A volume whose mip-0 depth slices are shown one at a time. The host owns the slice cursor and
+/// re-reads the same image source after moving it; the volume is never flattened into one bitmap.
+/// </summary>
+public interface IPreviewVolumeSource : IPreviewImageSource
+{
+    int Depth { get; }
+
+    /// <summary>Zero-based depth slice returned by the next <see cref="IPreviewImageSource.ReadPixels"/> call.</summary>
+    int Slice { get; set; }
+}
+
 /// <summary>A completed Sprite image with windowed display access; the source array is not copied.</summary>
 internal sealed class ResidentPreviewImage(byte[] pixels, int width, int height) : IPreviewImageSource
 {

@@ -111,9 +111,9 @@ public sealed partial class MainForm
         };
         _listSearch.PlaceholderText = _searchMode switch
         {
-            AssetSearchMode.Wildcard => "Search wildcard (* and ?); space AND, | OR, size/type/path",
-            AssetSearchMode.Regex => "Search regex; space AND, | OR, size/type/path; quote groups",
-            _ => "Search literal (case-sensitive): name, type, container or path id",
+            AssetSearchMode.Wildcard => AppI18n.T("app.search.wildcardPlaceholder"),
+            AssetSearchMode.Regex => AppI18n.T("app.search.regexPlaceholder"),
+            _ => AppI18n.T("app.search.literalPlaceholder"),
         };
         _filterTimer.Stop();
         _ = ApplyFilterAsync();
@@ -131,7 +131,7 @@ public sealed partial class MainForm
         }
 
         if (_filterCts is null) return;
-        _listFilterOverlay.LabelText = "Canceling...";
+        _listFilterOverlay.LabelText = AppI18n.T("app.status.canceling");
         _listFilterOverlay.CancelEnabled = false;
         _filterCts.Cancel();
     }
@@ -155,11 +155,11 @@ public sealed partial class MainForm
         if (_closing || IsDisposed || generation != _filterGeneration) return;
         _listFilterSyntaxError = true;
         _listFilterOverlay.ProgressValue = 0;
-        _listFilterOverlay.LabelText = "Search syntax: " + error;
+        _listFilterOverlay.LabelText = AppI18n.T("app.search.syntax", error);
         _listFilterOverlay.CancelEnabled = true;
-        _listFilterOverlay.CancelText = "Cancel";
+        _listFilterOverlay.CancelText = AppI18n.T("common.cancel");
         _listFilterOverlay.ShowWithin(_assetListPage);
-        _statusLabel.Text = "Search syntax: " + error;
+        _statusLabel.Text = AppI18n.T("app.search.syntax", error);
     }
 
     private async void OnListSearchKeyDown(object? sender, KeyEventArgs e)
@@ -209,14 +209,14 @@ public sealed partial class MainForm
 
         if (!AssetSearchQuery.TryParse(queryText, mode, out var query))
         {
-            ShowListFilterSyntaxError(generation, query.Error ?? "invalid query");
+            ShowListFilterSyntaxError(generation, query.Error ?? AppI18n.T("app.search.invalidQuery"));
             return;
         }
 
         if (_listFilterSyntaxError)
         {
             _listFilterSyntaxError = false;
-            _listFilterOverlay.CancelText = "Cancel";
+            _listFilterOverlay.CancelText = AppI18n.T("common.cancel");
             HideListFilterOverlay(generation);
         }
 
@@ -227,14 +227,14 @@ public sealed partial class MainForm
             _visibleRows = sourceRows;
             _assetListView.VirtualListSize = sourceRows.Length;
             _assetListView.Invalidate();
-            _statusLabel.Text = $"{sourceRows.Length} assets";
+            _statusLabel.Text = AppI18n.T("app.status.assetsCount", sourceRows.Length);
             HideListFilterOverlay(generation);
             return;
         }
 
-        _statusLabel.Text = "Filtering...";
+        _statusLabel.Text = AppI18n.T("app.status.filtering");
         _listFilterOverlay.ProgressValue = 0;
-        _listFilterOverlay.LabelText = "Filtering...";
+        _listFilterOverlay.LabelText = AppI18n.T("app.status.filtering");
         _listFilterOverlay.CancelEnabled = true;
         var progressActive = true;
         IProgress<FilterProgress> progress = new Progress<FilterProgress>(value =>
@@ -257,7 +257,7 @@ public sealed partial class MainForm
                 }
                 else
                 {
-                    progress.Report(new(1000, $"Filtered {filtered.Count} assets"));
+                    progress.Report(new(1000, AppI18n.T("app.status.filtered", filtered.Count)));
                 }
                 return filtered;
             }, token);
@@ -283,7 +283,7 @@ public sealed partial class MainForm
             _visibleRows = rows;
             _assetListView.VirtualListSize = rows.Count;
             _assetListView.Invalidate();
-            _statusLabel.Text = $"{rows.Count} of {sourceRows.Length} assets shown";
+            _statusLabel.Text = AppI18n.T("app.status.assetsShown", rows.Count, sourceRows.Length);
             if (rows.Count > 0)
             {
                 _assetListView.SelectedIndices.Add(0);
@@ -297,12 +297,12 @@ public sealed partial class MainForm
         catch (OperationCanceledException)
         {
             if (generation == _filterGeneration && !_closing && !IsDisposed)
-                _statusLabel.Text = "Filter canceled.";
+                _statusLabel.Text = AppI18n.T("app.status.filterCanceled");
         }
         catch (ObjectDisposedException)
         {
         }
-        catch (Exception ex) { if (!_closing && !IsDisposed) _statusLabel.Text = $"Filter/sort failed: {ex.Message}"; }
+        catch (Exception ex) { if (!_closing && !IsDisposed) _statusLabel.Text = AppI18n.T("app.status.filterFailed", ex.Message); }
         finally
         {
             progressActive = false;
@@ -325,7 +325,7 @@ public sealed partial class MainForm
                 {
                     lastReport = watch.ElapsedMilliseconds;
                     var value = (int)((long)i * 700 / rows.Length);
-                    progress?.Report(new(value, $"Filtering {i}/{rows.Length}"));
+                    progress?.Report(new(value, AppI18n.T("app.status.filteringProgress", i, rows.Length)));
                 }
             }
 
@@ -343,7 +343,7 @@ public sealed partial class MainForm
             result.Add(row);
         }
 
-        progress?.Report(new(700, $"Filtered {result.Count}/{rows.Length}"));
+        progress?.Report(new(700, AppI18n.T("app.status.filteredProgress", result.Count, rows.Length)));
         return result;
     }
 
@@ -352,7 +352,7 @@ public sealed partial class MainForm
     {
         if (rows.Count < 2)
         {
-            progress?.Report(new(1000, "Sorted"));
+            progress?.Report(new(1000, AppI18n.T("app.status.sorted")));
             return;
         }
 
@@ -385,7 +385,7 @@ public sealed partial class MainForm
 
         rows.Clear();
         rows.AddRange(array);
-        progress?.Report(new(1000, "Sorted"));
+        progress?.Report(new(1000, AppI18n.T("app.status.sorted")));
     }
 
     private readonly record struct FilterProgress(int Value, string Text);
@@ -409,7 +409,7 @@ public sealed partial class MainForm
                 if (_comparisons > 0 && (_comparisons & 0xFFFF) == 0 && progress is not null)
                 {
                     var value = 700 + (int)Math.Min(300, _comparisons * 300 / maximumComparisons);
-                    progress.Report(new(value, $"Sorting {_comparisons:N0} comparisons"));
+                    progress.Report(new(value, AppI18n.T("app.status.sorting", _comparisons)));
                 }
             }
 
@@ -498,7 +498,7 @@ public sealed partial class MainForm
                         Tag = row,
                     };
                     item.SubItems.Add(ClassIdNames.GetName(row.Type.ClassId));
-                    item.SubItems.Add(row.Type.Type is null ? "no" : "yes");
+                    item.SubItems.Add(row.Type.Type is null ? AppI18n.T("common.no") : AppI18n.T("common.yes"));
                     _classesListView.Items.Add(item);
                     item.Group = group;
                 }
@@ -520,7 +520,7 @@ public sealed partial class MainForm
         CancelPreview();
         _lastSelectedEntry = null;
         _previewCts = new();
-        ShowPreviewMessage("Loading class layout...");
+        ShowPreviewMessage(AppI18n.T("app.preview.loadingClass"));
         TrackPresentation(LoadClassAsync(row, _previewGeneration, _previewCts.Token));
     }
 
@@ -581,10 +581,10 @@ public sealed partial class MainForm
         var generation = ++_hierarchyGeneration;
         var degree = _settings.MaxDegreeOfParallelism == -1
             ? Environment.ProcessorCount : _settings.MaxDegreeOfParallelism;
-        _hierarchyOverlay.CancelText = "Cancel";
+        _hierarchyOverlay.CancelText = AppI18n.T("common.cancel");
         _hierarchyOverlay.CancelEnabled = true;
         _hierarchyOverlay.ProgressValue = 0;
-        _hierarchyOverlay.LabelText = "Building scene hierarchy...";
+        _hierarchyOverlay.LabelText = AppI18n.T("app.hierarchy.building");
         // Show the overlay before starting the worker. Posting progress first can otherwise
         // delay the overlay behind thousands of queued UI callbacks.
         ShowHierarchyOverlay(generation);
@@ -620,7 +620,7 @@ public sealed partial class MainForm
                 if (token.IsCancellationRequested && generation == _hierarchyGeneration &&
                     ReferenceEquals(_session, session) && !_closing && !IsDisposed)
                 {
-                    _statusLabel.Text = "Scene hierarchy build canceled (switch tabs to retry).";
+                    _statusLabel.Text = AppI18n.T("app.hierarchy.canceled");
                 }
 
                 return;
@@ -629,24 +629,24 @@ public sealed partial class MainForm
             _hierarchyPlan = plan;
             _hierarchyOverlay.CancelEnabled = false;
             _hierarchyOverlay.ProgressValue = ProgressOverlay.ProgressMaximum;
-            _hierarchyOverlay.LabelText = $"Adding {plan.Roots.Count:N0} scene roots...";
+            _hierarchyOverlay.LabelText = AppI18n.T("app.hierarchy.addingRoots", plan.Roots.Count);
 
             PopulateHierarchy(plan);
-            _statusLabel.Text = $"Scene hierarchy: {plan.Roots.Count} roots, {plan.NodeCount} nodes";
+            _statusLabel.Text = AppI18n.T("app.hierarchy.ready", plan.Roots.Count, plan.NodeCount);
             ScheduleMemoryReclaim();
             built = true;
         }
         catch (OperationCanceledException)
         {
             if (generation == _hierarchyGeneration && !_closing && !IsDisposed)
-                _statusLabel.Text = "Scene hierarchy build canceled (switch tabs to retry).";
+                _statusLabel.Text = AppI18n.T("app.hierarchy.canceled");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Every failure (IOException included) must be recorded and must keep the tab retryable.
-            session.Diagnostics.Error("Scene hierarchy build failed: " + ex.Message, exception: ex);
+            session.Diagnostics.Error(AppI18n.T("app.diagnostics.hierarchyBuildFailed", ex.Message), exception: ex);
             if (generation == _hierarchyGeneration && !_closing && !IsDisposed)
-                _statusLabel.Text = $"Scene hierarchy failed: {ex.Message}";
+                _statusLabel.Text = AppI18n.T("app.hierarchy.failed", ex.Message);
         }
         finally
         {
@@ -675,7 +675,7 @@ public sealed partial class MainForm
     private void OnCancelHierarchyBuild(object? sender, EventArgs e)
     {
         if (_hierarchyCts is null) return;
-        _hierarchyOverlay.LabelText = "Canceling...";
+        _hierarchyOverlay.LabelText = AppI18n.T("app.status.canceling");
         _hierarchyOverlay.CancelEnabled = false;
         _hierarchyCts.Cancel();
     }
@@ -703,11 +703,11 @@ public sealed partial class MainForm
         var value = stageStart + (int)((long)completed * stageWidth / total);
         var text = progress.Stage switch
         {
-            HierarchyBuildStage.ReadingNodes => $"Reading scene objects {completed:N0}/{progress.Total:N0}",
-            HierarchyBuildStage.ResolvingParents => $"Linking parent transforms {completed:N0}/{progress.Total:N0}",
-            HierarchyBuildStage.ResolvingChildren => $"Linking child transforms {completed:N0}/{progress.Total:N0}",
-            HierarchyBuildStage.BreakingCycles => $"Checking hierarchy links {completed:N0}/{progress.Total:N0}",
-            _ => "Preparing hierarchy view...",
+            HierarchyBuildStage.ReadingNodes => AppI18n.T("app.hierarchy.reading", completed, progress.Total),
+            HierarchyBuildStage.ResolvingParents => AppI18n.T("app.hierarchy.parents", completed, progress.Total),
+            HierarchyBuildStage.ResolvingChildren => AppI18n.T("app.hierarchy.children", completed, progress.Total),
+            HierarchyBuildStage.BreakingCycles => AppI18n.T("app.hierarchy.cycles", completed, progress.Total),
+            _ => AppI18n.T("app.hierarchy.preparing"),
         };
         return (value, text);
     }
@@ -730,7 +730,8 @@ public sealed partial class MainForm
 
         if (_hierarchyPlan is null)
         {
-            _statusLabel.Text = _hierarchyBuilt ? "Hierarchy is still building." : "Open a file or folder first.";
+            _statusLabel.Text = _hierarchyBuilt
+                ? AppI18n.T("app.hierarchy.stillBuilding") : AppI18n.T("app.error.openFirst");
             return;
         }
 
@@ -743,16 +744,16 @@ public sealed partial class MainForm
             if (_closing || token.IsCancellationRequested || !ReferenceEquals(plan, _hierarchyPlan)) return;
             if (path.Length == 0 || !_sceneTreeView.SelectPath(path))
             {
-                _statusLabel.Text = $"No hierarchy node matched '{query}'.";
+                _statusLabel.Text = AppI18n.T("app.hierarchy.noMatch", query);
                 return;
             }
 
             var match = path[^1];
-            _statusLabel.Text = $"Selected hierarchy node '{match.Name}  [{match.PathId}]'.";
+            _statusLabel.Text = AppI18n.T("app.hierarchy.selected", match.Name, match.PathId);
         }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
-        catch (Exception ex) { if (!_closing) _statusLabel.Text = $"Hierarchy search failed: {ex.Message}"; }
+        catch (Exception ex) { if (!_closing) _statusLabel.Text = AppI18n.T("app.hierarchy.searchFailed", ex.Message); }
     }
 
     private void OnCopySelectedName(object? sender, EventArgs e)

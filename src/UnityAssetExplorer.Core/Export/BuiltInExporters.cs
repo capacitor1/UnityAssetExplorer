@@ -11,6 +11,7 @@ using UnityAssetExplorer.Core.Assets.Shader;
 using UnityAssetExplorer.Core.Assets.Sprite;
 using UnityAssetExplorer.Core.Assets.TextAsset;
 using UnityAssetExplorer.Core.Assets.Texture2D;
+using UnityAssetExplorer.Core.Assets.Texture3D;
 using UnityAssetExplorer.Core.Assets.VideoClip;
 
 namespace UnityAssetExplorer.Core.Export;
@@ -26,6 +27,7 @@ public static class BuiltInExporters
         var registry = new AssetExporterRegistry();
         registry.Register(new TextAssetExporter());
         registry.Register(new Texture2DExporter());
+        registry.Register(new Texture3DExporter());
         registry.Register(new SpriteExporter());
         registry.Register(new AudioClipExporter());
         registry.Register(new FontExporter());

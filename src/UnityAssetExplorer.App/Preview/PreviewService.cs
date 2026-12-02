@@ -119,40 +119,40 @@ internal sealed class PreviewService : IDisposable
         {
             case AssetPreviewKind.Image:
             {
-                var source = preview.ImageSource ?? throw new InvalidDataException("Preview image source is missing.");
+                var source = preview.ImageSource ?? throw new InvalidDataException(AppI18n.T("app.preview.missingImage"));
                 cancellationToken.ThrowIfCancellationRequested();
                 return PreviewContent.ImageContent(source, information, preview);
             }
 
             case AssetPreviewKind.Font:
             {
-                var data = preview.Font ?? throw new InvalidDataException("Font preview data is missing.");
-                var name = preview.FontName ?? "Font";
+                var data = preview.Font ?? throw new InvalidDataException(AppI18n.T("app.preview.missingFont"));
+                var name = preview.FontName ?? AppI18n.T("app.font.title");
                 // The preview keeps the font slice alive; the view copies it before content disposal.
                 return PreviewContent.FontContent(data, name, information, preview);
             }
 
             case AssetPreviewKind.Audio:
             {
-                var audio = preview.Audio ?? throw new InvalidDataException("Audio preview data is missing.");
+                var audio = preview.Audio ?? throw new InvalidDataException(AppI18n.T("app.preview.missingAudio"));
                 return PreviewContent.AudioContent(audio, information, preview);
             }
 
             case AssetPreviewKind.Video:
             {
-                var video = preview.Video ?? throw new InvalidDataException("Video preview data is missing.");
+                var video = preview.Video ?? throw new InvalidDataException(AppI18n.T("app.preview.missingVideo"));
                 return PreviewContent.VideoContent(video, information, preview);
             }
 
             case AssetPreviewKind.Model:
             {
-                var model = preview.Model ?? throw new InvalidDataException("Model preview data is missing.");
+                var model = preview.Model ?? throw new InvalidDataException(AppI18n.T("app.preview.missingModel"));
                 return PreviewContent.ModelContent(model, information, preview);
             }
 
             case AssetPreviewKind.Failure:
             {
-                var message = preview.Failure?.ToString() ?? "Preview failed.";
+                var message = preview.Failure?.ToString() ?? AppI18n.T("app.preview.failed");
                 preview.Dispose();
                 return PreviewContent.FailureContent(message);
             }
@@ -160,7 +160,8 @@ internal sealed class PreviewService : IDisposable
             default:
             {
                 var ownsDocument = preview.Document is null;
-                var document = preview.Document ?? PreviewTextDocument.FromString("No preview document was produced.");
+                var document = preview.Document ??
+                    PreviewTextDocument.FromString(AppI18n.T("app.preview.noDocument"));
                 return PreviewContent.TextContent(document, information, preview, ownsDocument);
             }
         }

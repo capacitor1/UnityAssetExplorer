@@ -4,7 +4,7 @@ using System.Text.Json;
 using UnityAssetExplorer.Core.Diagnostics;
 using UnityAssetExplorer.Core.IO;
 
-namespace UnityAssetExplorer.Core.Games.Genshin.Assets;
+namespace UnityAssetExplorer.Core.Games.Hoyoverse.Assets;
 
 /// <summary>Streaming object/array JSON formatting without constructing a payload DOM or guessing binary text.</summary>
 internal static class PayloadJsonWriter
@@ -123,3 +123,4 @@ internal static class PayloadJsonWriter
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 }
+

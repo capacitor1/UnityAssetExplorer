@@ -58,6 +58,7 @@ public sealed partial class MainForm : Form
     private ModelViewer _modelViewer = null!;
     private AudioViewer _audioViewer = null!;
     private VideoViewer _videoViewer = null!;
+    private VolumeViewer _volumeViewer = null!;
     private Panel _previewProgressPanel = null!;
     private ProgressBar _previewProgressBar = null!;
     private Label _previewProgressLabel = null!;
@@ -69,6 +70,7 @@ public sealed partial class MainForm : Form
     private ToolStripMenuItem _previewEnabledItem = null!;
     private ToolStripMenuItem _displayInfoItem = null!;
     private ToolStripMenuItem _showAllTypesItem = null!;
+    private ToolStripMenuItem _languageMenu = null!;
     private bool _showAllTypes;
     private readonly Dictionary<int, ToolStripMenuItem> _typeMenuItems = [];
     private readonly HashSet<int> _selectedTypes = [];
@@ -108,10 +110,16 @@ public sealed partial class MainForm : Form
     private HierarchyPlan? _hierarchyPlan;
     private int _memoryReclaimGeneration;
 
-    public MainForm()
+    private readonly bool _languageSelectionExact;
+    private readonly IReadOnlyList<string> _languageWarnings;
+
+    internal MainForm(AppSettings settings, string? configurationWarning, bool languageSelectionExact,
+        IReadOnlyList<string> languageWarnings)
     {
         Icon = AppIcon.Value;
-        _settings = AppSettingsStore.Load(AppSettingsStore.SettingsPath, out var configurationWarning);
+        _settings = settings;
+        _languageSelectionExact = languageSelectionExact;
+        _languageWarnings = languageWarnings;
         if (configurationWarning is not null)
             _hostDiagnostics.Warning(configurationWarning, AppSettingsStore.SettingsPath);
         _previewEnabled = _settings.PreviewEnabled;
@@ -129,6 +137,8 @@ public sealed partial class MainForm : Form
         _loadProgressTimer.Tick += (_, _) => DrainLoadProgress();
 
         BuildUi();
+        if (_languageWarnings.Count > 0)
+            _hostDiagnostics.Warning(string.Join(Environment.NewLine, _languageWarnings), AppI18n.LanguageDirectory);
 
         Text = _titleBase;
         StartPosition = FormStartPosition.CenterScreen;
@@ -139,7 +149,9 @@ public sealed partial class MainForm : Form
         DragEnter += OnDragEnter;
         DragDrop += OnDragDropAsync;
         FormClosing += OnFormClosing;
+        Shown += (_, _) => ShowLanguageStartupWarning();
         if (configurationWarning is not null) _statusLabel.Text = configurationWarning;
+        else if (!_languageSelectionExact) _statusLabel.Text = AppI18n.T("app.language.missing");
     }
 
     protected override void OnLoad(EventArgs e)
@@ -207,7 +219,7 @@ public sealed partial class MainForm : Form
             }
             catch (AggregateException ex)
             {
-                _hostDiagnostics.Error("Operation cancellation callback failed: " + ex.Message, exception: ex);
+                _hostDiagnostics.Error(AppI18n.T("app.diagnostics.cancelCallbackFailed", ex.Message), exception: ex);
             }
             finally
             {
@@ -301,13 +313,13 @@ public sealed partial class MainForm : Form
         var phase = progress.PhaseName is null ? string.Empty : $" ({progress.PhaseName})";
         _statusLabel.Text = progress.Stage switch
         {
-            AssetLoadStage.Opening => $"Opening {completed}/{total}{name}",
-            AssetLoadStage.BuildingCatalog => $"Building catalog {completed}/{total}{name}",
-            AssetLoadStage.ResolvingDependencies => $"Resolving references {completed}/{total}{name}",
-            AssetLoadStage.MappingContainers => $"Mapping containers {completed}/{total}{name}",
-            AssetLoadStage.EnrichingCatalog => $"Enriching catalog{phase} {completed}/{total}{name}",
-            AssetLoadStage.ReadingAssetNames => $"Reading asset names {completed}/{total}{name}",
-            AssetLoadStage.PreparingAssetList => $"Preparing asset list {completed}/{total}{name}",
+            AssetLoadStage.Opening => AppI18n.T("app.load.opening", completed, total, name),
+            AssetLoadStage.BuildingCatalog => AppI18n.T("app.load.buildingCatalog", completed, total, name),
+            AssetLoadStage.ResolvingDependencies => AppI18n.T("app.load.resolving", completed, total, name),
+            AssetLoadStage.MappingContainers => AppI18n.T("app.load.mapping", completed, total, name),
+            AssetLoadStage.EnrichingCatalog => AppI18n.T("app.load.enriching", phase, completed, total, name),
+            AssetLoadStage.ReadingAssetNames => AppI18n.T("app.load.readingNames", completed, total, name),
+            AssetLoadStage.PreparingAssetList => AppI18n.T("app.load.preparingList", completed, total, name),
             _ => _statusLabel.Text,
         };
     }
@@ -331,7 +343,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _statusLabel.Text = $"Could not save settings: {ex.Message}";
+            _statusLabel.Text = AppI18n.T("app.status.settingsSaveFailed", ex.Message);
         }
     }
 
@@ -352,7 +364,7 @@ public sealed partial class MainForm : Form
         e.Cancel = true;
         if (_closing) return;
         _closing = true;
-        _statusLabel.Text = "Canceling...";
+        _statusLabel.Text = AppI18n.T("app.status.canceling");
         _operationCts?.Cancel();
         _ = CloseWhenIdleAsync();
     }
@@ -385,7 +397,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            if (!IsDisposed) ShowError("Closing failed", ex.Message);
+            if (!IsDisposed) ShowError(AppI18n.T("app.error.closeFailed"), ex.Message);
             _closing = false;
             return;
         }
@@ -414,7 +426,7 @@ public sealed partial class MainForm : Form
     }
 
     internal void RecordUnobservedTaskException(Exception exception)
-        => _hostDiagnostics.Error("Unobserved task exception: " + exception.Message, exception: exception);
+        => _hostDiagnostics.Error(AppI18n.T("app.diagnostics.unobserved", exception.Message), exception: exception);
 
     private void TrackPresentation(Task task)
     {
@@ -437,7 +449,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            _hostDiagnostics.Error("Background presentation failed: " + ex.Message, exception: ex);
+            _hostDiagnostics.Error(AppI18n.T("app.diagnostics.presentationFailed", ex.Message), exception: ex);
         }
         finally
         {
@@ -449,7 +461,7 @@ public sealed partial class MainForm : Form
     {
         await Task.WhenAll(_previewWork.DisposeAsync().AsTask(), _loadWork.DisposeAsync().AsTask()).ConfigureAwait(false);
         await Task.WhenAll(_imageViewer.WhenIdleAsync(), _textViewer.WhenIdleAsync(), _dumpViewer.WhenIdleAsync(),
-            _videoViewer.WhenIdleAsync()).ConfigureAwait(false);
+            _videoViewer.WhenIdleAsync(), _volumeViewer.WhenIdleAsync()).ConfigureAwait(false);
         await Task.WhenAll(_presentations.ToArray()).ConfigureAwait(false);
         await Task.Run(() =>
         {
@@ -469,7 +481,7 @@ public sealed partial class MainForm : Form
         _dumpViewer.Clear();
         ClearDumpContent();
         return Task.WhenAll(_imageViewer.WhenIdleAsync(), _textViewer.WhenIdleAsync(), _dumpViewer.WhenIdleAsync(),
-            _videoViewer.WhenIdleAsync());
+            _videoViewer.WhenIdleAsync(), _volumeViewer.WhenIdleAsync());
     }
 }
 

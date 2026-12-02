@@ -11,22 +11,25 @@ internal static class AssetDescription
         ArgumentNullException.ThrowIfNull(entry);
         var file = entry.File;
         var builder = new StringBuilder();
-        builder.Append("Name: ").AppendLine(entry.Name);
-        builder.Append("Type: ").Append(entry.TypeName).Append(" (")
+        builder.Append(AppI18n.T("app.description.name")).AppendLine(entry.Name);
+        builder.Append(AppI18n.T("app.description.type")).Append(entry.TypeName).Append(" (")
             .Append(entry.ClassId.ToString(CultureInfo.InvariantCulture)).AppendLine(")");
-        builder.Append("Path ID: ").AppendLine(entry.PathId.ToString(CultureInfo.InvariantCulture));
-        builder.Append("Size: ").Append(entry.Size.ToString(CultureInfo.InvariantCulture)).AppendLine(" bytes");
-        builder.Append("Data offset: 0x")
+        builder.Append(AppI18n.T("app.description.pathId")).AppendLine(entry.PathId.ToString(CultureInfo.InvariantCulture));
+        builder.Append(AppI18n.T("app.description.size")).Append(entry.Size.ToString(CultureInfo.InvariantCulture))
+            .AppendLine(AppI18n.T("common.bytes"));
+        builder.Append(AppI18n.T("app.description.dataOffset")).Append("0x")
             .AppendLine(entry.Info.DataOffset.ToString("X", CultureInfo.InvariantCulture));
-        builder.Append("File: ").AppendLine(file.DisplayPath);
+        builder.Append(AppI18n.T("app.description.file")).AppendLine(file.DisplayPath);
         if (!string.IsNullOrEmpty(file.ContainerPath))
         {
-            builder.Append("Container: ").AppendLine(file.ContainerPath);
+            builder.Append(AppI18n.T("app.description.container")).AppendLine(file.ContainerPath);
         }
 
-        builder.Append("Unity: ").Append(file.UnityVersion).Append("  Target: ")
+        builder.Append(AppI18n.T("app.description.unity")).Append(file.UnityVersion)
+            .Append("  ").Append(AppI18n.T("app.description.target"))
             .AppendLine(file.TargetPlatform.ToString(CultureInfo.InvariantCulture));
-        builder.Append("TypeTree: ").AppendLine(entry.HasTypeTree ? "yes" : "no");
+        builder.Append(AppI18n.T("app.description.typeTree"))
+            .AppendLine(entry.HasTypeTree ? AppI18n.T("common.yes") : AppI18n.T("common.no"));
         return builder.ToString();
     }
 
@@ -35,7 +38,7 @@ internal static class AssetDescription
         ArgumentNullException.ThrowIfNull(entry);
         var name = entry.Name;
         return string.IsNullOrEmpty(name)
-            ? $"{entry.TypeName} (pathId={entry.PathId})"
-            : $"{entry.TypeName} '{name}'";
+            ? AppI18n.T("app.description.shortNoName", entry.TypeName, entry.PathId)
+            : AppI18n.T("app.description.shortName", entry.TypeName, name);
     }
 }

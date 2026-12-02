@@ -11,12 +11,12 @@ internal sealed class UnityCnKeyPickerDialog : Form
         HideSelection = false,
         UseCompatibleStateImageBehavior = false,
     };
-    private readonly Button _ok = new() { Text = "OK", AutoSize = true };
-    private readonly Button _cancel = new() { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+    private readonly Button _ok = new() { Text = MapI18n.T("common.ok"), AutoSize = true };
+    private readonly Button _cancel = new() { Text = MapI18n.T("common.cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
 
     public UnityCnKeyPickerDialog(Guid currentId)
     {
-        Text = "Select UnityCN Key";
+        Text = MapI18n.T("map.dialog.selectKey");
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(620, 400);
         MinimumSize = new Size(480, 300);
@@ -26,8 +26,8 @@ internal sealed class UnityCnKeyPickerDialog : Form
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
         var store = MapUnityCnKeyStore.Load();
-        _list.Columns.Add(new ColumnHeader { Text = "Name", Width = 260 });
-        _list.Columns.Add(new ColumnHeader { Text = "Key", Width = 300 });
+        _list.Columns.Add(new ColumnHeader { Text = MapI18n.T("common.name"), Width = 260 });
+        _list.Columns.Add(new ColumnHeader { Text = MapI18n.T("map.dialog.key"), Width = 300 });
         foreach (var entry in store.Entries)
         {
             var item = new ListViewItem(entry.Name) { Tag = entry.IdValue };
@@ -41,7 +41,7 @@ internal sealed class UnityCnKeyPickerDialog : Form
             Dock = DockStyle.Top,
             AutoSize = true,
             ForeColor = store.Warning is null ? SystemColors.GrayText : Color.Firebrick,
-            Text = store.Warning ?? "Select a key from storage/cnkeys.json.",
+            Text = store.Warning ?? MapI18n.T("map.dialog.selectKeyHint"),
             Padding = new Padding(6, 6, 6, 0),
         };
         var buttons = new FlowLayoutPanel

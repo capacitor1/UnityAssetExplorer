@@ -36,7 +36,7 @@ internal sealed class ProfileDialog : Form
         _tentativeId = ResolveTentativeId(currentProfileId);
 
         Icon = AppIcon.Value;
-        Text = "Select Game";
+        Text = AppI18n.T("app.dialog.selectGame");
         FormBorderStyle = FormBorderStyle.Sizable;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -60,7 +60,7 @@ internal sealed class ProfileDialog : Form
 
         var currentLabel = new Label
         {
-            Text = "Current game",
+            Text = AppI18n.T("app.profile.currentGame"),
             AutoSize = true,
             Margin = new Padding(0, 0, 0, 4),
         };
@@ -76,7 +76,7 @@ internal sealed class ProfileDialog : Form
 
         var hint = new Label
         {
-            Text = "Click a row to tentatively select it. Click a column header to sort.",
+            Text = AppI18n.T("app.profile.hint"),
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(0, 0, 0, 6),
@@ -94,9 +94,9 @@ internal sealed class ProfileDialog : Form
             BorderStyle = BorderStyle.FixedSingle,
             Margin = new Padding(0),
         };
-        _profiles.Columns.Add(new ColumnHeader { Text = "Checked", Width = 64, TextAlign = HorizontalAlignment.Center });
-        _profiles.Columns.Add(new ColumnHeader { Text = "Name", Width = 260 });
-        _profiles.Columns.Add(new ColumnHeader { Text = "Id", Width = 240 });
+        _profiles.Columns.Add(new ColumnHeader { Text = AppI18n.T("app.profile.checked"), Width = 64, TextAlign = HorizontalAlignment.Center });
+        _profiles.Columns.Add(new ColumnHeader { Text = AppI18n.T("common.name"), Width = 260 });
+        _profiles.Columns.Add(new ColumnHeader { Text = AppI18n.T("common.id"), Width = 240 });
         _profiles.MouseDown += OnListMouseDown;
         _profiles.SelectedIndexChanged += OnListSelectionChanged;
         _profiles.ColumnClick += OnColumnClick;
@@ -109,8 +109,8 @@ internal sealed class ProfileDialog : Form
             Margin = new Padding(0),
             Padding = new Padding(0, 10, 0, 0),
         };
-        var cancel = new Button { Text = "Cancel", Size = new Size(88, 30), Margin = Padding.Empty, DialogResult = DialogResult.Cancel };
-        var ok = new Button { Text = "OK", Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
+        var cancel = new Button { Text = AppI18n.T("common.cancel"), Size = new Size(88, 30), Margin = Padding.Empty, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = AppI18n.T("common.ok"), Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
         ok.Click += OnOk;
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);

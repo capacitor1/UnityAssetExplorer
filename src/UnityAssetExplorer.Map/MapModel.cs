@@ -7,7 +7,15 @@ internal sealed record MapBuildOptions(
     string PluginDisplayName,
     string RootPath,
     string OutputPath,
-    byte[]? UnityCnKey = null);
+    byte[]? UnityCnKey = null,
+    string? BaseMapPath = null);
+
+internal static class MapSourceStatus
+{
+    public const int Indexed = 0;
+    public const int Empty = 1;
+    public const int Failed = 2;
+}
 
 internal sealed record MapBuildProgress(
     string Stage, int Completed, int Total, string? Current = null);
@@ -37,7 +45,8 @@ internal sealed record MapObjectRow(
     public string DisplayName => string.IsNullOrEmpty(Name) ? $"#{PathId}" : Name;
 }
 
-internal sealed record MapSourceRow(long Id, string RelativePath, long Size, byte[] Hash, int Status, string? Error);
+internal sealed record MapSourceRow(
+    long Id, string RelativePath, long Size, long MTimeUtcTicks, byte[] Hash, int Status, string? Error);
 
 internal sealed record MapContainerRow(long Id, string Path, int ObjectCount, long TotalSize);
 

@@ -2,6 +2,7 @@ using UnityAssetExplorer.Core.Assets.Common;
 using UnityAssetExplorer.Core.Formats.Container.Bundle;
 using UnityAssetExplorer.Core.Games.Genshin.Containers;
 using UnityAssetExplorer.Core.Games.Genshin.Assets;
+using UnityAssetExplorer.Core.Games.Hoyoverse.Assets;
 
 namespace UnityAssetExplorer.Core.Games.Genshin;
 
@@ -9,7 +10,7 @@ namespace UnityAssetExplorer.Core.Games.Genshin;
 public static class GenshinLivePlugin
 {
     public const string PluginId = "hoyo.gi.live";
-    public const string PluginDisplayName = "Genshin Impact (Live)";
+    public const string PluginDisplayName = "Genshin Impact";
 
     public static GamePlugin Create(IBundleBlockDecoder? oodle = null)
         => new(PluginId, PluginDisplayName,
@@ -20,6 +21,8 @@ public static class GenshinLivePlugin
                 ["shader.uncompressedBlob"] = true,
                 ["shader.blobDataBlocksAfterSentinel"] = true,
             }), new GenshinAssetHintProvider(), exporters: [new MiHoYoBinDataExporter()],
-            catalogEnrichers: [new IndexObjectEnricher()], previews: [new MiHoYoBinDataPreview()],
+            catalogEnrichers: [new HoyoIndexObjectEnricher(GenshinSerializedFilePolicy.IndexObjectClassId,
+                IndexObjectNameFormat.AlignedString)],
+            previews: [new MiHoYoBinDataPreview()],
             inlineTextProviders: [new GenshinInlineAssetTextProvider()]);
 }

@@ -57,15 +57,17 @@ internal sealed class ShaderBlobStore : IDisposable
             {
                 for (var i = 0; i < shader.Platforms.Count; i++)
                 {
-                    var dictionary = shader.PlatformInfoTables.Count > i
-                        ? shader.PlatformInfoTables[i].CompressDictionary
-                        : null;
+                    var dictionary = ResolveDictionary(shader, i);
+                    var codec = shader.CompressedProgramCodecs.Count > i
+                        ? shader.CompressedProgramCodecs[i]
+                        : usesZstd ? ShaderProgramBlobCompression.Zstd : ShaderProgramBlobCompression.Lz4;
                     foreach (var segment in shader.Platforms[i].Segments)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         using var input = _blobs[i].Slice(segment.Offset, segment.CompressedLength);
-                        if (usesZstd)
-                            ZstdBlockDecoder.Decompress(input, segment.DecompressedLength, output, cancellationToken);
+                        if (codec == ShaderProgramBlobCompression.Zstd)
+                            ZstdBlockDecoder.Decompress(input, segment.DecompressedLength, output,
+                                ReadDictionary(dictionary), cancellationToken);
                         else
                             Lz4StreamDecoder.Decompress(input, output, segment.DecompressedLength, dictionary, cancellationToken);
                     }
@@ -90,6 +92,27 @@ internal sealed class ShaderBlobStore : IDisposable
                 offset += segments[j].DecompressedLength;
             }
         }
+    }
+
+    /// <summary>
+    /// Preset dictionary for one platform's program segments: the shader's own compression
+    /// metadata wins, then a plugin-declared per-platform table. Empty when neither declares one.
+    /// </summary>
+    private static IRandomAccessSource? ResolveDictionary(ShaderView shader, int platform)
+    {
+        if (shader.CompressedProgramDictionaries.Count > platform)
+            return shader.CompressedProgramDictionaries[platform];
+        return shader.PlatformInfoTables.Count > platform
+            ? shader.PlatformInfoTables[platform].CompressDictionary
+            : null;
+    }
+
+    private static ReadOnlySpan<byte> ReadDictionary(IRandomAccessSource? dictionary)
+    {
+        if (dictionary is null || dictionary.Length == 0) return default;
+        var bytes = new byte[ArrayCapacity.Length(dictionary.Length)];
+        dictionary.ReadExactly(0, bytes);
+        return bytes;
     }
 
     /// <summary>

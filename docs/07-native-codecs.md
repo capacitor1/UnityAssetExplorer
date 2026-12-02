@@ -98,7 +98,9 @@ WinPthreads runtime 的 COPYING/exception 在 `licenses/acl/winpthreads/`。
 - 容器：CLR 可容纳的 LZ4/LZ4HC 块由 **K4os.Compression.LZ4**（含字典）解码；超过 CLR 数组
   上限的块由 `Lz4StreamDecoder` 的 raw-block 流式 history ring 解码，不用 LZ4 frame。
   LZMA（7z 移植）、ZstdSharp；解压输出长度必须等于块声明。
-  Zstd 为理论实现，尚无真实样本。
+  Zstd 已有真实样本的两条路径：Shader 压缩元数据的程序段（Petit Planet 2022.3，codec 1，
+  含预设字典）与 Endfield 外部程序 blob；UnityFS **标准块**压缩值 5 的 Zstd 仍无本机样本，
+  属理论实现。
 - 贴图：BC1–BC7/BC6H、RGBA/RGB/R8/R16/RG/RGB565/4444/Half/Float/RGB9e5；
   PNG 编码/解码托管；DXT1/5 Crunched 由托管 `KevInc.CrnLib` 解码；ETC1/ETC2/EAC、
   ASTC（含 HDR）、PVRTC、ATC、YUY2 由托管 `AssetRipper.TextureDecoder` 解码；

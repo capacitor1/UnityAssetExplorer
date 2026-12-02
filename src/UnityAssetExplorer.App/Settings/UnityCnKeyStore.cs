@@ -68,7 +68,7 @@ internal sealed class UnityCnKeyStore
                 SerializerOptions);
             if (entries is null)
             {
-                throw new JsonException("The UnityCN key list is null.");
+                throw new JsonException(AppI18n.T("app.key.listNull"));
             }
 
             var usedIds = new HashSet<Guid>();
@@ -91,7 +91,7 @@ internal sealed class UnityCnKeyStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
             return new UnityCnKeyStore(path, [],
-                $"UnityCN key list '{path}' could not be loaded: {ex.Message}");
+                AppI18n.T("app.key.listLoadFailed", path, ex.Message));
         }
     }
 
@@ -101,21 +101,21 @@ internal sealed class UnityCnKeyStore
         key = null;
         if (id == Guid.Empty)
         {
-            error = "No UnityCN key is selected.";
+            error = AppI18n.T("app.error.noUnityCnKey");
             return false;
         }
 
         var index = IndexOf(id);
         if (index < 0)
         {
-            error = $"UnityCN key id '{id:D}' is not present in the key list.";
+            error = AppI18n.T("app.key.notFound", id);
             return false;
         }
 
         var entry = Entries[index];
         if (string.IsNullOrWhiteSpace(entry.Key))
         {
-            error = $"UnityCN key '{DisplayName(entry, index)}' is empty.";
+            error = AppI18n.T("app.key.empty", DisplayName(entry, index));
             return false;
         }
 
@@ -124,7 +124,7 @@ internal sealed class UnityCnKeyStore
             var bytes = Convert.FromHexString(entry.Key.Trim());
             if (bytes.Length != 16)
             {
-                error = $"UnityCN key '{DisplayName(entry, index)}' is {bytes.Length} bytes; 16 are required.";
+                error = AppI18n.T("app.key.badLength", DisplayName(entry, index), bytes.Length);
                 return false;
             }
 
@@ -134,7 +134,7 @@ internal sealed class UnityCnKeyStore
         }
         catch (FormatException)
         {
-            error = $"UnityCN key '{DisplayName(entry, index)}' is not valid hexadecimal.";
+            error = AppI18n.T("app.key.badHex", DisplayName(entry, index));
             return false;
         }
     }
@@ -154,11 +154,11 @@ internal sealed class UnityCnKeyStore
     public string DisplayNameAt(Guid id)
     {
         var index = IndexOf(id);
-        return index >= 0 ? DisplayName(Entries[index], index) : "(none)";
+        return index >= 0 ? DisplayName(Entries[index], index) : AppI18n.T("common.none");
     }
 
     private static string DisplayName(UnityCnKeyEntry entry, int index) =>
-        string.IsNullOrWhiteSpace(entry.Name) ? $"Key {index + 1}" : entry.Name;
+        string.IsNullOrWhiteSpace(entry.Name) ? AppI18n.T("app.key.unnamed", index + 1) : entry.Name;
 
     private static void NormalizeId(UnityCnKeyEntry entry, HashSet<Guid> used)
     {

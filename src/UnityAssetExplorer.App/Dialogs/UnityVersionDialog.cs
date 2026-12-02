@@ -22,7 +22,7 @@ internal sealed class UnityVersionDialog : Form
         IsFixed = fixedVersion is not null;
 
         Icon = AppIcon.Value;
-        Text = "Custom Unity Version";
+        Text = AppI18n.T("app.dialog.unityVersion");
         FormBorderStyle = FormBorderStyle.Sizable;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -48,8 +48,8 @@ internal sealed class UnityVersionDialog : Form
         var loadedLabel = new Label
         {
             Text = loadedVersions.Count == 0
-                ? "Loaded Unity versions (no files are loaded)"
-                : "Loaded Unity versions",
+                ? AppI18n.T("app.unityVersion.loadedNone")
+                : AppI18n.T("app.unityVersion.loaded"),
             AutoSize = true,
             Margin = new Padding(0, 0, 0, 6),
         };
@@ -65,8 +65,8 @@ internal sealed class UnityVersionDialog : Form
             BorderStyle = BorderStyle.FixedSingle,
             Margin = new Padding(0, 0, 0, 10),
         };
-        loaded.Columns.Add(new ColumnHeader { Text = "Unity version", Width = 360 });
-        loaded.Columns.Add(new ColumnHeader { Text = "Files", Width = 100, TextAlign = HorizontalAlignment.Right });
+        loaded.Columns.Add(new ColumnHeader { Text = AppI18n.T("app.unityVersion.columnVersion"), Width = 360 });
+        loaded.Columns.Add(new ColumnHeader { Text = AppI18n.T("app.unityVersion.columnFiles"), Width = 100, TextAlign = HorizontalAlignment.Right });
         loaded.BeginUpdate();
         try
         {
@@ -84,7 +84,8 @@ internal sealed class UnityVersionDialog : Form
 
         var versionLabel = new Label
         {
-            Text = IsFixed ? "Version required by the selected game" : "Version for the next load",
+            Text = IsFixed
+                ? AppI18n.T("app.unityVersion.required") : AppI18n.T("app.unityVersion.nextLoad"),
             AutoSize = true,
             Margin = new Padding(0, 0, 0, 4),
         };
@@ -95,17 +96,15 @@ internal sealed class UnityVersionDialog : Form
             Text = fixedVersion ?? currentOverride ?? string.Empty,
             ReadOnly = IsFixed,
             BackColor = IsFixed ? SystemColors.Control : SystemColors.Window,
-            PlaceholderText = IsFixed ? string.Empty : "Automatic (use the version stored in each file)",
+            PlaceholderText = IsFixed ? string.Empty : AppI18n.T("app.unityVersion.placeholder"),
             Margin = new Padding(0, 0, 0, 8),
         };
 
         var hint = new Label
         {
             Text = IsFixed
-                ? $"This game plugin requires Unity {fixedVersion}. The value is read-only and is applied to every load."
-                : "Applied to every SerializedFile on the next load; the current session is not changed.\n" +
-                  "Leave the box empty to use each file's own version. The value lasts only for this program session\n" +
-                  "and is not written to settings.json.",
+                ? AppI18n.T("app.unityVersion.fixedHint", fixedVersion)
+                : AppI18n.T("app.unityVersion.hint"),
             AutoSize = true,
             MaximumSize = new Size(570, 0),
             ForeColor = SystemColors.GrayText,
@@ -133,7 +132,7 @@ internal sealed class UnityVersionDialog : Form
         };
         _useFileVersion = new Button
         {
-            Text = "Use file version",
+            Text = AppI18n.T("app.unityVersion.useFile"),
             Size = new Size(116, 30),
             Margin = Padding.Empty,
             Enabled = !IsFixed,
@@ -151,12 +150,12 @@ internal sealed class UnityVersionDialog : Form
         };
         var cancel = new Button
         {
-            Text = "Cancel",
+            Text = AppI18n.T("common.cancel"),
             Size = new Size(88, 30),
             Margin = Padding.Empty,
             DialogResult = DialogResult.Cancel,
         };
-        var ok = new Button { Text = "OK", Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
+        var ok = new Button { Text = AppI18n.T("common.ok"), Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
         ok.Click += OnOk;
         rightButtons.Controls.Add(cancel);
         rightButtons.Controls.Add(ok);
@@ -202,7 +201,8 @@ internal sealed class UnityVersionDialog : Form
 
         if (!TryNormalize(text, out var normalized, out var error))
         {
-            MessageBox.Show(this, error, "Unity version", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, error, AppI18n.T("app.dialog.unityVersion"),
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _version.Focus();
             return;
         }
@@ -225,14 +225,14 @@ internal sealed class UnityVersionDialog : Form
         var second = first < 0 ? -1 : text.IndexOf('.', first + 1);
         if (first <= 0 || second <= first + 1 || second == text.Length - 1)
         {
-            error = "Enter a Unity version such as 2022.3.62f3.";
+            error = AppI18n.T("app.unityVersion.error.format");
             return false;
         }
 
         if (!TryParseNumber(text.AsSpan(0, first)) ||
             !TryParseNumber(text.AsSpan(first + 1, second - first - 1)))
         {
-            error = "Unity major and minor parts must be numeric integers.";
+            error = AppI18n.T("app.unityVersion.error.majorMinor");
             return false;
         }
 
@@ -241,7 +241,7 @@ internal sealed class UnityVersionDialog : Form
         while (digitEnd < text.Length && char.IsAsciiDigit(text[digitEnd])) digitEnd++;
         if (digitEnd == patchStart || !TryParseNumber(text.AsSpan(patchStart, digitEnd - patchStart)))
         {
-            error = "The Unity patch part must be a numeric integer.";
+            error = AppI18n.T("app.unityVersion.error.patch");
             return false;
         }
 
@@ -255,7 +255,7 @@ internal sealed class UnityVersionDialog : Form
                 var character = text[index];
                 if (!char.IsAsciiLetterOrDigit(character) && character is not ('.' or '-' or '_' or '+'))
                 {
-                    error = "Use major.minor.patch followed only by letters, digits, '.', '-', '_' or '+'.";
+                    error = AppI18n.T("app.unityVersion.error.suffix");
                     return false;
                 }
             }

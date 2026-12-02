@@ -10,7 +10,7 @@ internal sealed record AssetListData(AssetClassGroup[] Classes, IReadOnlyList<(i
         IProgress<AssetLoadProgress>? progress, CancellationToken cancellationToken)
     {
         var total = checked(files.Count + 1);
-        progress?.Report(new(AssetLoadStage.PreparingAssetList, 0, total, "class and type summaries"));
+        progress?.Report(new(AssetLoadStage.PreparingAssetList, 0, total, AppI18n.T("app.load.classSummaries")));
         // A version/class summary only needs one lightweight representative. No payloads or
         // per-object controls are created, even for a very large installation.
         var byVersion = new Dictionary<string, SortedDictionary<int, AssetClassRow>>(StringComparer.Ordinal);
@@ -31,14 +31,14 @@ internal sealed record AssetListData(AssetClassGroup[] Classes, IReadOnlyList<(i
                     types[key] = new(file, type);
             }
             if ((i & 15) == 0 || i + 1 == files.Count)
-                progress?.Report(new(AssetLoadStage.PreparingAssetList, i + 1, total, "class and type summaries"));
+                progress?.Report(new(AssetLoadStage.PreparingAssetList, i + 1, total, AppI18n.T("app.load.classSummaries")));
         }
         cancellationToken.ThrowIfCancellationRequested();
         var groups = byVersion.OrderByDescending(static pair => pair.Key, StringComparer.Ordinal)
             .Select(static pair => new AssetClassGroup(pair.Key, [.. pair.Value.Values])).ToArray();
         var summary = catalog.SummarizeByType();
         // The last unit is deliberately reserved for the UI's actual list binding.
-        progress?.Report(new(AssetLoadStage.PreparingAssetList, files.Count, total, "waiting for list binding"));
+        progress?.Report(new(AssetLoadStage.PreparingAssetList, files.Count, total, AppI18n.T("app.load.waitingBinding")));
         return new(groups, summary);
     }
 }

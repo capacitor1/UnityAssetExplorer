@@ -36,11 +36,11 @@ internal sealed class ImageViewer : Control
             ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         BackColor = SystemColors.ControlDark;
         TabStop = true;
-        _menu.Items.Add("Copy image", null, (_, _) => CopyImage());
+        _menu.Items.Add(AppI18n.T("app.image.copy"), null, (_, _) => CopyImage());
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add("Fit to window", null, (_, _) => FitToWindow());
-        _menu.Items.Add("Actual size", null, (_, _) => ActualSize());
-        var channels = new ToolStripMenuItem("Channels");
+        _menu.Items.Add(AppI18n.T("app.image.fit"), null, (_, _) => FitToWindow());
+        _menu.Items.Add(AppI18n.T("app.image.actual"), null, (_, _) => ActualSize());
+        var channels = new ToolStripMenuItem(AppI18n.T("app.image.channels"));
         string[] names = ["B", "G", "R", "A"];
         int[] bits = [4, 2, 1, 8];
         for (var i = 0; i < names.Length; i++)
@@ -84,6 +84,18 @@ internal sealed class ImageViewer : Control
     }
 
     public void FitToWindow() { _fit = true; UpdateFit(); RequestPixels(); Invalidate(); }
+    /// <summary>
+    /// Re-reads the same source after it mutated underneath (a volume depth change). Zoom, pan and
+    /// the current channels are preserved, and the previous frame stays visible while the new one
+    /// loads.
+    /// </summary>
+    public void RefreshSource()
+    {
+        if (_source is null) return;
+        _pending = null;
+        RequestPixels(force: true);
+        Invalidate();
+    }
     public void ActualSize()
     {
         if (_source is null) return;
@@ -164,7 +176,7 @@ internal sealed class ImageViewer : Control
     {
         if (string.IsNullOrWhiteSpace(_infoText)) return null;
         string channels;
-        if (_channels == 0) channels = "None";
+        if (_channels == 0) channels = AppI18n.T("common.none");
         else
         {
             Span<char> names = stackalloc char[4];
@@ -176,7 +188,7 @@ internal sealed class ImageViewer : Control
             channels = new string(names[..count]);
         }
 
-        return _infoText + "\nChannels: " + channels;
+        return _infoText + "\n" + AppI18n.T("app.image.channelsLabel", channels);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)

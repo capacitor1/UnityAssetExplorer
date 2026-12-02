@@ -13,9 +13,6 @@ internal static class MapBuilder
     private const int BatchSize = 16;
     private const int ObjectChunkSize = 256;
     private const int IndexJobGroupSize = 4;
-    private const int SourceIndexed = 0;
-    private const int SourceEmpty = 1;
-    private const int SourceFailed = 2;
 
     public static void Build(MapBuildOptions options, IProgress<MapBuildProgress>? progress,
         CancellationToken cancellationToken)
@@ -25,41 +22,67 @@ internal static class MapBuilder
         var output = Path.GetFullPath(options.OutputPath);
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
 
+        var baseMapPath = string.IsNullOrWhiteSpace(options.BaseMapPath)
+            ? null
+            : Path.GetFullPath(options.BaseMapPath);
+        if (baseMapPath is not null && string.Equals(output, baseMapPath, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Incremental build output must differ from the base map.");
+        var pluginId = options.PluginId;
+        var pluginName = options.PluginDisplayName;
+        IReadOnlyList<MapSourceRow> baseSources = [];
+        if (baseMapPath is not null)
+        {
+            if (!File.Exists(baseMapPath))
+                throw new FileNotFoundException(MapI18n.T("map.error.baseMapMissing"), baseMapPath);
+            using var baseReader = new MapReader(baseMapPath);
+            pluginId = baseReader.Info.PluginId;
+            pluginName = baseReader.Info.PluginName;
+            baseSources = baseReader.Sources;
+        }
+
         using var ooz = NativeSupport.CreateOoz();
         var unityCnKey = ReadOnlySpan<byte>.Empty;
-        if (GamePluginRegistry.RequiresUnityCnKey(options.PluginId))
+        if (GamePluginRegistry.RequiresUnityCnKey(pluginId))
         {
             if (options.UnityCnKey is not { Length: 16 } key)
-                throw new InvalidOperationException(
-                    "The selected Unity (CN) plugin requires a 16-byte UnityCN key.");
+                throw new InvalidOperationException(MapI18n.T("map.error.keyRequired16"));
             unityCnKey = key;
         }
-        var plugin = GamePluginRegistry.Resolve(options.PluginId, ooz, unityCnKey);
+        var plugin = GamePluginRegistry.Resolve(pluginId, ooz, unityCnKey);
 
-        var candidates = new List<string>();
-        var concatenated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in Directory.EnumerateFiles(root, "*", new EnumerationOptions
+        progress?.Report(new(MapI18n.T("map.progress.scanning"), 0, 1));
+        var currentSources = EnumerateCurrentSources(root);
+        var copiedSourceIds = new List<long>();
+        List<CurrentSourceFile> probeSources;
+        if (baseMapPath is null)
         {
-            RecurseSubdirectories = true,
-            IgnoreInaccessible = false,
-            AttributesToSkip = 0,
-            ReturnSpecialDirectories = false,
-        }).OrderBy(static path => path, StringComparer.OrdinalIgnoreCase))
-        {
-            if (!ProbeSource(path, plugin, out var isConcatenated)) continue;
-            candidates.Add(path);
-            if (isConcatenated) concatenated.Add(path);
+            probeSources = currentSources;
         }
-        var candidateArray = candidates.ToArray();
+        else
+        {
+            probeSources = SelectIncrementalSources(currentSources, baseSources, copiedSourceIds);
+        }
+
+        var candidateSources = ProbeSources(probeSources, plugin, out var concatenated);
+        var candidateArray = new string[candidateSources.Count];
+        for (var i = 0; i < candidateArray.Length; i++) candidateArray[i] = candidateSources[i].Path;
+        var totalSources = copiedSourceIds.Count + candidateSources.Count;
 
         var temporary = output + ".building-" + Guid.NewGuid().ToString("N");
         var completed = false;
         var hasErrors = false;
         try
         {
-            using var writer = new MapBuildWriter(temporary, options.PluginId, options.PluginDisplayName, root);
+            using var writer = new MapBuildWriter(temporary, pluginId, pluginName, root);
             var sourceIds = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-            var preparedSources = PrepareSources(root, candidateArray, progress, cancellationToken);
+            var preparedSources = PrepareSources(candidateSources, progress, cancellationToken);
+            if (copiedSourceIds.Count > 0)
+            {
+                progress?.Report(new(MapI18n.T("map.progress.copying"), 0, totalSources));
+                writer.CopyUnchangedSources(baseMapPath!, copiedSourceIds, cancellationToken);
+                progress?.Report(new(MapI18n.T("map.progress.copying"), copiedSourceIds.Count, totalSources));
+            }
+
             for (var i = 0; i < preparedSources.Length; i++)
             {
                 var prepared = preparedSources[i];
@@ -69,12 +92,12 @@ internal static class MapBuilder
                 sourceIds[prepared.Path] = sourceId;
                 if (prepared.Error is not null)
                     writer.InsertError(sourceId, null, null, null, "source", 2, prepared.Error, prepared.ExceptionType);
-                if (prepared.Status == SourceFailed) hasErrors = true;
+                if (prepared.Status == MapSourceStatus.Failed) hasErrors = true;
             }
-            progress?.Report(new("Writing sources", preparedSources.Length, preparedSources.Length));
+            progress?.Report(new(MapI18n.T("map.progress.writingSources"), totalSources, totalSources));
 
             var parallelism = Math.Max(1, Environment.ProcessorCount);
-            var processed = 0;
+            var processed = copiedSourceIds.Count;
             foreach (var batch in BuildBatches(candidateArray, concatenated))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -92,11 +115,11 @@ internal static class MapBuilder
                     foreach (var path in batch)
                     {
                         if (!sourceIds.TryGetValue(path, out var sourceId)) continue;
-                        writer.UpdateSourceStatus(sourceId, SourceFailed, ex.Message);
+                        writer.UpdateSourceStatus(sourceId, MapSourceStatus.Failed, ex.Message);
                         writer.InsertError(sourceId, null, null, null, "load", 2, ex.Message, ex.GetType().Name);
                     }
-                    progress?.Report(new("Indexing", Math.Min(candidateArray.Length, processed + batch.Length),
-                        candidateArray.Length, Path.GetFileName(batch[^1])));
+                    progress?.Report(new(MapI18n.T("map.progress.indexing"), Math.Min(totalSources, processed + batch.Length),
+                        totalSources, Path.GetFileName(batch[^1])));
                     processed += batch.Length;
                     continue;
                 }
@@ -111,10 +134,10 @@ internal static class MapBuilder
                     filesBySource.TryGetValue(path, out var files);
                     if (files is null || files.Length == 0)
                     {
-                        writer.UpdateSourceStatus(sourceId, SourceEmpty, null);
+                        writer.UpdateSourceStatus(sourceId, MapSourceStatus.Empty, null);
                         continue;
                     }
-                    writer.UpdateSourceStatus(sourceId, SourceIndexed, null);
+                    writer.UpdateSourceStatus(sourceId, MapSourceStatus.Indexed, null);
                     var sourceSize = new FileInfo(path).Length;
                     foreach (var file in files)
                     {
@@ -192,16 +215,16 @@ internal static class MapBuilder
                     if (diagnostic.Severity == DiagnosticSeverity.Error)
                     {
                         hasErrors = true;
-                        if (sourceId is { } id) writer.UpdateSourceStatus(id, SourceFailed, diagnostic.Message);
+                        if (sourceId is { } id) writer.UpdateSourceStatus(id, MapSourceStatus.Failed, diagnostic.Message);
                     }
                 }
 
-                progress?.Report(new("Indexing", Math.Min(candidateArray.Length, processed + batch.Length),
-                    candidateArray.Length, Path.GetFileName(batch[^1])));
+                progress?.Report(new(MapI18n.T("map.progress.indexing"), Math.Min(totalSources, processed + batch.Length),
+                    totalSources, Path.GetFileName(batch[^1])));
                 processed += batch.Length;
             }
 
-            progress?.Report(new("Resolving references", candidateArray.Length, candidateArray.Length));
+            progress?.Report(new(MapI18n.T("map.progress.resolving"), totalSources, totalSources));
             writer.ResolveExternals();
             writer.ResolveReferences();
             writer.FinalizeMap(!hasErrors);
@@ -222,39 +245,113 @@ internal static class MapBuilder
         }
     }
 
-    private static PreparedSource[] PrepareSources(string root, string[] candidates,
+    private static List<CurrentSourceFile> EnumerateCurrentSources(string root)
+    {
+        var sources = new List<CurrentSourceFile>();
+        foreach (var path in Directory.EnumerateFiles(root, "*", new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = false,
+            AttributesToSkip = 0,
+            ReturnSpecialDirectories = false,
+        }))
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                sources.Add(new CurrentSourceFile(path,
+                    Path.GetRelativePath(root, path).Replace('\\', '/'),
+                    info.Length, info.LastWriteTimeUtc.Ticks));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                // A file removed between enumeration and stat is outside the snapshot; the next build sees it.
+            }
+        }
+        sources.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Path, right.Path));
+        return sources;
+    }
+
+    /// <summary>
+    /// Partitions the current tree into sources that can be copied verbatim from the base map
+    /// (same path, size and UTC mtime) and sources that must be probed and indexed again.
+    /// Failed or empty base sources are always retried because previous failures may be transient.
+    /// </summary>
+    private static List<CurrentSourceFile> SelectIncrementalSources(List<CurrentSourceFile> current,
+        IReadOnlyList<MapSourceRow> baseSources, List<long> copiedSourceIds)
+    {
+        var currentByPath = new Dictionary<string, CurrentSourceFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var source in current)
+            currentByPath.TryAdd(source.RelativePath, source);
+
+        var basePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var probe = new List<CurrentSourceFile>();
+        foreach (var old in baseSources)
+        {
+            basePaths.Add(old.RelativePath);
+            if (!currentByPath.TryGetValue(old.RelativePath, out var source)) continue;
+            var canCopy = old.Status == MapSourceStatus.Indexed;
+            if (canCopy && source.Size == old.Size && source.MTimeUtcTicks == old.MTimeUtcTicks)
+                copiedSourceIds.Add(old.Id);
+            else
+                probe.Add(source);
+        }
+        foreach (var source in current)
+            if (!basePaths.Contains(source.RelativePath)) probe.Add(source);
+        return probe;
+    }
+
+    private static List<CurrentSourceFile> ProbeSources(IReadOnlyList<CurrentSourceFile> sources,
+        GamePlugin plugin, out HashSet<string> concatenated)
+    {
+        concatenated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ordered = new CurrentSourceFile[sources.Count];
+        for (var i = 0; i < ordered.Length; i++) ordered[i] = sources[i];
+        Array.Sort(ordered, static (left, right) =>
+            StringComparer.OrdinalIgnoreCase.Compare(left.Path, right.Path));
+
+        var candidates = new List<CurrentSourceFile>(ordered.Length);
+        foreach (var source in ordered)
+        {
+            if (!ProbeSource(source.Path, plugin, out var isConcatenated)) continue;
+            candidates.Add(source);
+            if (isConcatenated) concatenated.Add(source.Path);
+        }
+        return candidates;
+    }
+
+    private static PreparedSource[] PrepareSources(IReadOnlyList<CurrentSourceFile> candidates,
         IProgress<MapBuildProgress>? progress, CancellationToken cancellationToken)
     {
-        var prepared = new PreparedSource[candidates.Length];
+        var prepared = new PreparedSource[candidates.Count];
         var hashed = 0;
-        Parallel.For(0, candidates.Length, new ParallelOptions
+        Parallel.For(0, candidates.Count, new ParallelOptions
         {
             MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount),
             CancellationToken = cancellationToken,
         }, i =>
         {
-            var path = candidates[i];
-            var info = new FileInfo(path);
+            var source = candidates[i];
             byte[] hash;
             string? error = null;
             string? exceptionType = null;
-            var status = SourceIndexed;
+            var status = MapSourceStatus.Indexed;
             try
             {
-                hash = MapHash.HashFile(path, cancellationToken);
+                hash = MapHash.HashFile(source.Path, cancellationToken);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 hash = new byte[32];
                 error = ex.Message;
                 exceptionType = ex.GetType().Name;
-                status = SourceFailed;
+                status = MapSourceStatus.Failed;
             }
-            prepared[i] = new PreparedSource(path, Path.GetRelativePath(root, path).Replace('\\', '/'),
-                info.Length, info.LastWriteTimeUtc.Ticks, hash, status, error, exceptionType);
+            prepared[i] = new PreparedSource(source.Path, source.RelativePath, source.Size,
+                source.MTimeUtcTicks, hash, status, error, exceptionType);
             var done = Interlocked.Increment(ref hashed);
-            if ((done & 63) == 0 || done == candidates.Length)
-                progress?.Report(new("Hashing sources", done, candidates.Length, Path.GetFileName(path)));
+            if ((done & 63) == 0 || done == candidates.Count)
+                progress?.Report(new(MapI18n.T("map.progress.hashing"), done, candidates.Count, Path.GetFileName(source.Path)));
         });
         return prepared;
     }
@@ -412,6 +509,9 @@ internal static class MapBuilder
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
+
+    private readonly record struct CurrentSourceFile(
+        string Path, string RelativePath, long Size, long MTimeUtcTicks);
 
     private sealed record PreparedSource(string Path, string RelativePath, long Size, long ModifiedUtcTicks,
         byte[] Hash, int Status, string? Error, string? ExceptionType);

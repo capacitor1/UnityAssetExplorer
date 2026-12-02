@@ -2,6 +2,7 @@ using System.Globalization;
 using UnityAssetExplorer.App.Settings;
 using UnityAssetExplorer.App.Ui;
 using UnityAssetExplorer.Core.Assets.Texture2D;
+using UnityAssetExplorer.Core.Assets.Texture3D;
 using UnityAssetExplorer.Core.Export;
 using UnityAssetExplorer.Core.IO.Cache;
 
@@ -18,15 +19,16 @@ internal sealed class ExportOptionsDialog : Form
         [ExportLayout.ByTypeName, ExportLayout.ByContainerPath, ExportLayout.BySourceFileName, ExportLayout.Flat];
 
     private readonly ComboBox _layout = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    private readonly CheckBox _restore = new() { Text = "Restore TextAsset suffix", AutoSize = true };
-    private readonly CheckBox _autoMemory = new() { Text = "Auto reclaim", AutoSize = true };
-    private readonly CheckBox _aggressiveMemory = new() { Text = "Trim working set", AutoSize = true };
-    private readonly CheckBox _bind = new() { Text = "Bind AnimationClip", AutoSize = true };
+    private readonly CheckBox _restore = new() { Text = AppI18n.T("app.options.restoreTextSuffix"), AutoSize = true };
+    private readonly CheckBox _autoMemory = new() { Text = AppI18n.T("app.options.autoReclaim"), AutoSize = true };
+    private readonly CheckBox _aggressiveMemory = new() { Text = AppI18n.T("app.options.trimWorkingSet"), AutoSize = true };
+    private readonly CheckBox _bind = new() { Text = AppI18n.T("app.options.bindAnimationClip"), AutoSize = true };
     private readonly ComboBox _modelTextures = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     private readonly ComboBox _animatorFormat = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    private readonly CheckBox _audioWav = new() { Text = "Convert to WAV", AutoSize = true };
+    private readonly CheckBox _audioWav = new() { Text = AppI18n.T("app.options.convertWav"), AutoSize = true };
     private readonly ComboBox _bcDecoder = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    private readonly CheckBox _hdr = new() { Text = "Preserve HDR", AutoSize = true };
+    private readonly ComboBox _texture3dFormat = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+    private readonly CheckBox _hdr = new() { Text = AppI18n.T("app.options.preserveHdr"), AutoSize = true };
     private readonly TextBox _parallel = Field();
     private readonly TextBox _assemblies = Field();
     private readonly TextBox _root = Field();
@@ -46,120 +48,90 @@ internal sealed class ExportOptionsDialog : Form
     {
         _settings = settings;
         Icon = AppIcon.Value;
-        Text = "Loading and Export options";
+        Text = AppI18n.T("app.options.title");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MaximizeBox = MinimizeBox = ShowInTaskbar = false;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(780, 610);
+        ClientSize = new Size(780, 640);
         var panel = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10), ColumnCount = 1, RowCount = 2 };
         panel.RowStyles.Add(new(SizeType.Percent, 100)); panel.RowStyles.Add(new(SizeType.AutoSize));
-        _layout.Items.AddRange(["By type name", "By container path", "By source file name", "Flat (no grouping)"]);
-        _modelTextures.Items.AddRange(["External files (default)", "Embedded in GLB"]);
-        _animatorFormat.Items.AddRange(["glTF/GLB (default)", "FBX binary"]);
-        _bcDecoder.Items.AddRange(["Built-in (default)", "AssetRipper"]);
+        _layout.Items.AddRange([
+            AppI18n.T("export.layout.byType"),
+            AppI18n.T("export.layout.byContainer"),
+            AppI18n.T("export.layout.bySource"),
+            AppI18n.T("export.layout.flat"),
+        ]);
+        _modelTextures.Items.AddRange([
+            AppI18n.T("app.options.texturesExternal"),
+            AppI18n.T("app.options.texturesEmbedded"),
+        ]);
+        _animatorFormat.Items.AddRange([
+            AppI18n.T("app.options.animatorGltf"),
+            AppI18n.T("app.options.animatorFbx"),
+        ]);
+        _bcDecoder.Items.AddRange([
+            AppI18n.T("app.options.bcBuiltIn"),
+            AppI18n.T("app.options.bcAssetRipper"),
+        ]);
+        _texture3dFormat.Items.AddRange([
+            AppI18n.T("app.options.texture3dDds"),
+            AppI18n.T("app.options.texture3dKtx2"),
+        ]);
 
-        var general = Group("General");
-        AddRow(general, "Grouping", _layout,
-            "Export folder grouping.\n\n" +
-            "- 'By type name' groups assets by their Unity type\n" +
-            "- 'By container path' preserves the bundle/container layout\n" +
-            "- 'By source file name' groups each asset under the root input file name\n" +
-            "- 'Flat (no grouping)' writes files directly under the export root");
-        AddRow(general, "Parallelism", _parallel,
-            "Load and export worker count.\n\n" +
-            "Positive integer sets the worker count\n" +
-            "Value -1 uses TPL's automatic CPU-count choice\n" +
-            "Controls concurrency, never a data or asset limit");
-        AddRow(general, "Managed dir", PathField(_assemblies, "Select the Managed folder"),
-            "Managed assemblies used for MonoBehaviour layouts and MonoScript source.\n\n" +
-            "Assemblies are opened as read-only metadata/IL\n" +
-            "No game code is executed");
-        AddRow(general, string.Empty, _restore,
-            "Restore original TextAsset extensions.\n\n" +
-            "Uses the asset name when the extension is known\n" +
-            "Raw export always keeps the original bytes");
+        var general = Group(AppI18n.T("app.options.group.general"));
+        AddRow(general, AppI18n.T("common.grouping"), _layout, AppI18n.T("app.options.tip.grouping"));
+        AddRow(general, AppI18n.T("common.parallelism"), _parallel, AppI18n.T("app.options.tip.parallelism"));
+        AddRow(general, AppI18n.T("app.options.managedDir"), PathField(_assemblies, AppI18n.T("app.options.selectManagedFolder")),
+            AppI18n.T("app.options.tip.managedDir"));
+        AddRow(general, string.Empty, _restore, AppI18n.T("app.options.tip.restore"));
 
-        var memory = Group("Memory");
+        var memory = Group(AppI18n.T("app.options.group.memory"));
         AddCheckPair(memory, _autoMemory, _aggressiveMemory,
-            "Run managed GC after large operations.\n\n" +
-            "Off by default to avoid visible pauses\n" +
-            "Reclaim only; it is not a cache limit",
-            "Aggressive reclaim behavior.\n\n" +
-            "Also trims the Windows working set\n" +
-            "Applies to automatic and manual 'Reclaim memory'\n" +
-            "Failure is non-fatal");
+            AppI18n.T("app.options.tip.autoReclaim"),
+            AppI18n.T("app.options.tip.aggressiveReclaim"));
 
-        var models = Group("Models");
-        AddPairRow(models, "Animator format", _animatorFormat, "GLB textures", _modelTextures,
-            "Animator export format.\n\n" +
-            "- glTF/GLB is the default\n" +
-            "- FBX binary is optional and uses the bundled native exporter\n" +
-            "Both use the same Unity bind-pose conversion",
-            "Texture storage for GLB models.\n\n" +
-            "- External: shared PNG files beside the GLB (default)\n" +
-            "- Embedded: texture data inside the GLB\n" +
-            "Changes packaging only, not decoding quality");
-        AddCheckPair(models, _bind, null,
-            "Bind AnimationClips when exporting Animators.\n\n" +
-            "Off by default\n" +
-            "Binding is a convenience layer, not part of the Unity Animator asset",
+        var models = Group(AppI18n.T("app.options.group.models"));
+        AddPairRow(models, AppI18n.T("app.options.animatorFormat"), _animatorFormat,
+            AppI18n.T("app.options.glbTextures"), _modelTextures,
+            AppI18n.T("app.options.tip.animatorFormat"),
+            AppI18n.T("app.options.tip.glbTextures"));
+        AddCheckPair(models, _bind, null, AppI18n.T("app.options.tip.bindClips"), null);
+
+        var audio = Group(AppI18n.T("app.options.group.audio"));
+        AddCheckPair(audio, _audioWav, null, AppI18n.T("app.options.tip.audioWav"), null);
+
+        var textures = Group(AppI18n.T("app.options.group.textures"));
+        var textureRows = AlignedRows(textures);
+        AddAlignedRow(textureRows, AppI18n.T("app.options.bcBackend"), _bcDecoder, string.Empty, _hdr,
+            AppI18n.T("app.options.tip.bcBackend"),
+            AppI18n.T("app.options.tip.hdr"));
+        AddAlignedRow(textureRows, AppI18n.T("app.options.texture3dFormat"), _texture3dFormat, string.Empty, null,
+            AppI18n.T("app.options.tip.texture3dFormat"),
             null);
 
-        var audio = Group("AudioClip");
-        AddCheckPair(audio, _audioWav, null,
-            "AudioClip export format.\n\n" +
-            "Off: keep the original encoded payload; the file extension follows the real container " +
-            "(FSB4/FSB5, ISOBMFF/MP4, WAV, Ogg, MP3)\n" +
-            "On: convert FSB4/FSB5 to WAV with managed NAudio codecs\n" +
-            "No audio device is opened",
-            null);
+        var cacheGeneral = Group(AppI18n.T("app.options.group.general"));
+        AddRow(cacheGeneral, AppI18n.T("app.options.directory"),
+            PathField(_root, AppI18n.T("app.options.selectCacheDirectory")),
+            AppI18n.T("app.options.tip.cacheDirectory"));
 
-        var textures = Group("Textures");
-        AddPairRow(textures, "BCn backend", _bcDecoder, string.Empty, _hdr,
-            "Decoder for BC1/BC3/BC4/BC5/BC7.\n\n" +
-            "- Built-in: the validated BCnEncoder.Net default\n" +
-            "- AssetRipper: alternative managed implementation for comparison\n" +
-            "BC6H always keeps the built-in tonemapped path\n" +
-            "Applies to the next load",
-            "HDR output policy for standalone Texture2D.\n\n" +
-            "On (default): RGBAHalf and ASTC HDR export as Radiance .hdr\n" +
-            "Off: export as 8-bit PNG\n" +
-            "Radiance stores RGB only; alpha is not preserved\n" +
-            "Model/Spine/Live2D texture payloads stay PNG\n" +
-            "Raw export is unaffected\n" +
-            "Applies to the next load");
-
-        var cacheGeneral = Group("General");
-        AddRow(cacheGeneral, "Directory", PathField(_root, "Select the temporary cache directory"),
-            "Temporary decoded-data cache directory.\n\n" +
-            "Cache content is runtime-only\n" +
-            "Never reused across sessions");
-
-        var vfs = Group("VFS");
-        AddRow(vfs, "Block rollover", _blockSize,
-            "VFS write block rollover size.\n\n" +
-            "Larger temporary files are split into sequential blocks\n" +
-            "An I/O policy, not a data limit");
-        AddRow(vfs, "Read streams", _readStreams,
-            "VFS read stream count.\n\n" +
-            "0 reuses the block handle\n" +
-            "Positive values increase parallel reads\n" +
-            "Controls concurrency, not resource size");
-        AddRow(vfs, "Write lanes", _writeLanes,
-            "VFS write lane count.\n\n" +
-            "Positive concurrency count\n" +
-            "Does not limit how much data can be written");
+        var vfs = Group(AppI18n.T("app.options.group.vfs"));
+        AddRow(vfs, AppI18n.T("app.options.blockRollover"), _blockSize,
+            AppI18n.T("app.options.tip.blockRollover"));
+        AddRow(vfs, AppI18n.T("app.options.readStreams"), _readStreams,
+            AppI18n.T("app.options.tip.readStreams"));
+        AddRow(vfs, AppI18n.T("app.options.writeLanes"), _writeLanes,
+            AppI18n.T("app.options.tip.writeLanes"));
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
-        tabs.TabPages.Add(Page("General", Stack(general, memory)));
-        tabs.TabPages.Add(Page("Export", Stack(models, audio, textures)));
-        tabs.TabPages.Add(Page("Cache", Stack(cacheGeneral, vfs)));
+        tabs.TabPages.Add(Page(AppI18n.T("app.options.tab.general"), Stack(general, memory)));
+        tabs.TabPages.Add(Page(AppI18n.T("app.options.tab.export"), Stack(models, audio, textures)));
+        tabs.TabPages.Add(Page(AppI18n.T("app.options.tab.cache"), Stack(cacheGeneral, vfs)));
         panel.Controls.Add(tabs, 0, 0);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
-        var ok = new Button { Text = "OK", AutoSize = true }; ok.Click += (_, _) => Apply();
-        var defaults = new Button { Text = "Reset defaults", AutoSize = true }; defaults.Click += (_, _) => LoadValues(new());
+        var cancel = new Button { Text = AppI18n.T("common.cancel"), DialogResult = DialogResult.Cancel, AutoSize = true };
+        var ok = new Button { Text = AppI18n.T("common.ok"), AutoSize = true }; ok.Click += (_, _) => Apply();
+        var defaults = new Button { Text = AppI18n.T("common.resetDefaults"), AutoSize = true }; defaults.Click += (_, _) => LoadValues(new());
         buttons.Controls.AddRange([cancel, ok, defaults]); panel.Controls.Add(buttons, 0, 1);
         AcceptButton = ok; CancelButton = cancel;
         Controls.Add(panel); LoadValues(settings);
@@ -266,6 +238,55 @@ internal sealed class ExportOptionsDialog : Form
         if (label2.Length > 0) _tips.SetToolTip(caption2, secondTip);
         _tips.SetToolTip(control2, secondTip);
     }
+
+    /// <summary>
+    /// A shared four-column row table: both value columns get the same width, so controls in
+    /// different rows line up even when their labels differ.
+    /// </summary>
+    private static TableLayoutPanel AlignedRows(GroupBox group)
+    {
+        var outer = (TableLayoutPanel)group.Controls[0];
+        var table = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            ColumnCount = 4,
+            Margin = new Padding(0),
+        };
+        table.ColumnStyles.Add(new(SizeType.AutoSize));
+        table.ColumnStyles.Add(new(SizeType.Percent, 50));
+        table.ColumnStyles.Add(new(SizeType.AutoSize));
+        table.ColumnStyles.Add(new(SizeType.Percent, 50));
+        var row = outer.RowCount++;
+        outer.RowStyles.Add(new(SizeType.AutoSize));
+        outer.Controls.Add(table, 0, row);
+        outer.SetColumnSpan(table, 2);
+        return table;
+    }
+
+    private void AddAlignedRow(TableLayoutPanel table, string label1, Control control1, string label2,
+        Control? control2, string firstTip, string? secondTip)
+    {
+        var row = table.RowCount++;
+        table.RowStyles.Add(new(SizeType.AutoSize));
+        var caption1 = new Label { Text = label1, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 3, 8, 3) };
+        control1.Margin = new Padding(0, 1, 0, 1);
+        table.Controls.Add(caption1, 0, row);
+        table.Controls.Add(control1, 1, row);
+        _tips.SetToolTip(caption1, firstTip);
+        _tips.SetToolTip(control1, firstTip);
+
+        // Keep the second label column present even without a second control so the first
+        // control keeps exactly the same width in every row of this table.
+        var caption2 = new Label { Text = label2, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(12, 3, 8, 3) };
+        table.Controls.Add(caption2, 2, row);
+        if (control2 is null) return;
+        control2.Margin = new Padding(0, 1, 0, 1);
+        table.Controls.Add(control2, 3, row);
+        if (label2.Length > 0) _tips.SetToolTip(caption2, secondTip);
+        _tips.SetToolTip(control2, secondTip);
+    }
+
     private TableLayoutPanel PathField(TextBox text, string title)
     {
         var panel = new TableLayoutPanel
@@ -281,7 +302,7 @@ internal sealed class ExportOptionsDialog : Form
         panel.RowStyles.Add(new(SizeType.AutoSize));
         text.Dock = DockStyle.Fill;
         text.Margin = new Padding(0, 0, 6, 0);
-        var browse = new Button { Text = "Browse...", Dock = DockStyle.Fill, AutoSize = false, Width = 78, Margin = new Padding(0) };
+        var browse = new Button { Text = AppI18n.T("common.browse"), Dock = DockStyle.Fill, AutoSize = false, Width = 78, Margin = new Padding(0) };
         browse.Click += (_, _) =>
         {
             using var dialog = new FolderBrowserDialog
@@ -310,6 +331,7 @@ internal sealed class ExportOptionsDialog : Form
         _animatorFormat.SelectedIndex = settings.AnimatorExportFormat == AnimatorExportFormat.FbxBinary ? 1 : 0;
         _audioWav.Checked = settings.AudioClipExportFormat == AudioClipExportFormat.Wav;
         _bcDecoder.SelectedIndex = settings.BcDecoder == BcDecoderBackend.AssetRipper ? 1 : 0;
+        _texture3dFormat.SelectedIndex = settings.Texture3DExportFormat == Texture3DExportFormat.Ktx2 ? 1 : 0;
         _hdr.Checked = settings.PreserveHdrTextures;
         _root.Text = settings.Cache.Root;
         _blockSize.Text = settings.Cache.DiskBlockRolloverSize.ToString(CultureInfo.InvariantCulture);
@@ -319,7 +341,7 @@ internal sealed class ExportOptionsDialog : Form
     private static long RoutingValue(TextBox text)
     {
         if (!long.TryParse(text.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 0)
-            throw new ArgumentException("Byte counts must be nonnegative 64-bit values.");
+            throw new ArgumentException(AppI18n.T("app.options.error.byteCount"));
         return value;
     }
     private void Apply()
@@ -328,13 +350,13 @@ internal sealed class ExportOptionsDialog : Form
         {
             if (!int.TryParse(_parallel.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parallelism) ||
                 (parallelism <= 0 && parallelism != -1))
-                throw new ArgumentException("Parallelism must be a positive integer, or TPL's -1.");
-            if (string.IsNullOrWhiteSpace(_root.Text)) throw new ArgumentException("Cache directory cannot be empty.");
+                throw new ArgumentException(AppI18n.T("app.options.error.parallelism"));
+            if (string.IsNullOrWhiteSpace(_root.Text)) throw new ArgumentException(AppI18n.T("app.options.error.cacheDir"));
             if (!int.TryParse(_readStreams.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var readStreams) ||
                 readStreams < 0)
-                throw new ArgumentException("VFS read stream count must be a nonnegative integer (0 uses the block handle).");
+                throw new ArgumentException(AppI18n.T("app.options.error.readStreams"));
             if (!int.TryParse(_writeLanes.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var writeLanes) || writeLanes <= 0)
-                throw new ArgumentException("VFS write lane count must be a positive integer. It controls concurrency, not data size.");
+                throw new ArgumentException(AppI18n.T("app.options.error.writeLanes"));
             var cache = new CacheOptions
             {
                 Root = Path.GetFullPath(_root.Text.Trim()),
@@ -342,8 +364,8 @@ internal sealed class ExportOptionsDialog : Form
                 ReadStreamCount = readStreams,
                 WriteLaneCount = writeLanes,
             };
-            if (cache.DiskBlockRolloverSize == 0) throw new ArgumentException("VFS rollover point must be positive. It is not a maximum entry size.");
-            if (_layout.SelectedIndex < 0) throw new ArgumentException("Select an export grouping mode.");
+            if (cache.DiskBlockRolloverSize == 0) throw new ArgumentException(AppI18n.T("app.options.error.rollover"));
+            if (_layout.SelectedIndex < 0) throw new ArgumentException(AppI18n.T("app.options.error.grouping"));
             _settings.Layout = LayoutValues[_layout.SelectedIndex];
             _settings.RestoreTextAssetExtension = _restore.Checked; _settings.MaxDegreeOfParallelism = parallelism;
             _settings.AutoMemoryReclaim = _autoMemory.Checked;
@@ -358,6 +380,8 @@ internal sealed class ExportOptionsDialog : Form
                 ? AudioClipExportFormat.Wav : AudioClipExportFormat.OriginalPayload;
             _settings.BcDecoder = _bcDecoder.SelectedIndex == 1
                 ? BcDecoderBackend.AssetRipper : BcDecoderBackend.BuiltIn;
+            _settings.Texture3DExportFormat = _texture3dFormat.SelectedIndex == 1
+                ? Texture3DExportFormat.Ktx2 : Texture3DExportFormat.Dds;
             _settings.PreserveHdrTextures = _hdr.Checked;
             DialogResult = DialogResult.OK; Close();
         }

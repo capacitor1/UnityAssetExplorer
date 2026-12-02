@@ -5,6 +5,8 @@
 *.xml text
 *.props text
 *.slnx text
+*.tsv text eol=lf
+*.ulang binary
 *.png binary
 *.ico binary
 *.dll binary

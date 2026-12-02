@@ -66,6 +66,10 @@ internal sealed partial class ShaderReader
         return values;
     }
 
+    internal byte Byte() => _cursor.ReadByte();
+
+    internal IRandomAccessSource ReadSlice(long length) => _cursor.ReadSlice(length);
+
     internal uint[] UInts(string field)
     {
         var values = new uint[Count(field, 4)];

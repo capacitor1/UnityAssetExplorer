@@ -13,6 +13,9 @@ samples/
 reference/
 storage/*
 !storage/cnkeys.json
+!storage/i18n/
+!storage/i18n/*.tsv
+storage/i18n/*.ulang
 Maps/
 *.tmp
 *.temp

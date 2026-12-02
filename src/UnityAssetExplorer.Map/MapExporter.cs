@@ -18,12 +18,12 @@ internal static class MapExporter
     public static ExportSummary Export(MapReader reader, IReadOnlyList<MapObjectRow> selected,
         MapExportOptions options, IProgress<AssetExportProgress>? progress, CancellationToken cancellationToken)
     {
-        if (selected.Count == 0) throw new InvalidOperationException("No objects are selected.");
+        if (selected.Count == 0) throw new InvalidOperationException(MapI18n.T("map.error.noObjectsSelected"));
         var ids = options.IncludeDependencies
             ? reader.GetDependencyClosure(selected.Select(static row => row.Id).ToHashSet())
             : selected.Select(static row => row.Id).ToHashSet();
         var rows = reader.GetRowsByIds(ids);
-        if (rows.Count == 0) throw new InvalidOperationException("The selected map rows no longer exist.");
+        if (rows.Count == 0) throw new InvalidOperationException(MapI18n.T("map.error.rowsGone"));
 
         var ranges = new List<AssetSourceRange>();
         var rangeKeys = new HashSet<(string Path, long Offset, long Length)>();
@@ -40,8 +40,7 @@ internal static class MapExporter
                 ranges.Add(new(path, group.Key.SourceOffset, group.Key.SourceLength));
         }
         if (missing.Count != 0)
-            throw new FileNotFoundException(
-                $"{missing.Count} map source file(s) are missing or were moved. Use Locate Sources first. First missing: {missing[0]}");
+            throw new FileNotFoundException(MapI18n.T("map.error.sourcesMissing", missing.Count, missing[0]));
 
         using var ooz = NativeSupport.CreateOoz();
         using var acl = NativeSupport.CreateAcl(new CacheOptions());
@@ -51,8 +50,7 @@ internal static class MapExporter
         if (GamePluginRegistry.RequiresUnityCnKey(reader.Info.PluginId))
         {
             if (options.UnityCnKey is not { Length: 16 } key)
-                throw new InvalidOperationException(
-                    "This map uses Unity (CN); select a 16-byte UnityCN key before exporting.");
+                throw new InvalidOperationException(MapI18n.T("map.error.keyRequiredExport"));
             unityCnKey = key;
         }
         var plugin = GamePluginRegistry.Resolve(reader.Info.PluginId, ooz, unityCnKey);
@@ -82,8 +80,7 @@ internal static class MapExporter
             else unresolved.Add($"{row.SourcePath} :: {row.PathId} ({row.TypeName})");
         }
         if (unresolved.Count != 0)
-            throw new InvalidDataException(
-                $"{unresolved.Count} selected object(s) were not found in the selectively opened source ranges. First: {unresolved[0]}");
+            throw new InvalidDataException(MapI18n.T("map.error.objectsUnresolved", unresolved.Count, unresolved[0]));
 
         var exportOptions = new ExportOptions
         {

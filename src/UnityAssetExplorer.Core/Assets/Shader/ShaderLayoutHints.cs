@@ -63,6 +63,14 @@ public static class ShaderLayoutHints
     /// <summary>A -1 sentinel in the compressed blob is followed by the real blob-data-block array.</summary>
     public const string HasBlobDataBlocksAfterSentinel = "shader.blobDataBlocksAfterSentinel";
 
+    /// <summary>
+    /// The flat tail stores four compression-metadata collections after <c>compressedBlob</c> and
+    /// before <c>stageCounts</c>: per-platform dictionaries (<c>vector&lt;vector&lt;byte&gt;&gt;</c>),
+    /// per-platform masks (<c>vector&lt;vector&lt;UInt64&gt;&gt;</c>), a codec byte array, and one
+    /// 16-byte hash per compressed blob. Bytes are skipped; their semantics are not inferred here.
+    /// </summary>
+    public const string HasCompressedProgramMetadata = "shader.hasCompressedProgramMetadata";
+
     /// <summary>The program blob is stored raw; same-length segments are not LZ4 frames.</summary>
     public const string HasUncompressedBlob = "shader.uncompressedBlob";
 }

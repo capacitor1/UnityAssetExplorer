@@ -1,0 +1,623 @@
+# UnityAssetExplorer language source
+# id: 00000000-0000-0000-0000-000000000000
+# name: English
+# version: 0.3.0
+# key	value (\n, \r, \t and \\ are escaped)
+app.about.description	A rewrite of AnimeStudio focused on random-access sources, lazy asset loading, vertical asset slices and explicit game profiles.
+app.about.title	About UnityAssetExplorer
+app.about.version	Version {0}  |  .NET {1}
+app.action.abort	Abort
+app.action.copyName	Copy name
+app.action.copyPathId	Copy path id
+app.action.customUnityVersion	Custom Unity Version...
+app.action.diagnostics	Diagnostics...
+app.action.exportOptions	Export options...
+app.action.exportSelectedAssets	Export selected assets
+app.action.exportSelectedDump	Export selected as Dump
+app.action.exportSelectedRaw	Export selected as Raw
+app.action.loadFile	Load file
+app.action.loadFolder	Load folder
+app.action.reclaimMemory	Reclaim memory
+app.action.reset	Reset
+app.action.selectGame	Select Game...
+app.action.selectUnityCnKey	Select UnityCN Key
+app.advanced.cubism	Cubism L2D
+app.advanced.exportAll	Export All
+app.advanced.exportSelectedMonoBehaviour	Export From Selected MonoBehaviour
+app.advanced.preferOriginal	Prefer existing TextAssets
+app.advanced.spine	Spine
+app.audio.noWaveform	No waveform data
+app.audio.pause	Pause
+app.audio.play	Play
+app.audio.stop	Stop
+app.audio.unavailable	Playback unavailable: {0}
+app.audio.volume	Volume
+app.description.container	Container: 
+app.description.dataOffset	Data offset: 
+app.description.file	File: 
+app.description.name	Name: 
+app.description.pathId	Path ID: 
+app.description.shortName	{0} '{1}'
+app.description.shortNoName	{0} (pathId={1})
+app.description.size	Size: 
+app.description.target	Target: 
+app.description.type	Type: 
+app.description.typeTree	TypeTree: 
+app.description.unity	Unity: 
+app.diagnostics.assemblyScanFailed	Managed assembly scan failed: {0}
+app.diagnostics.at	at
+app.diagnostics.cancelCallbackFailed	Operation cancellation callback failed: {0}
+app.diagnostics.copy	Copy
+app.diagnostics.detachFailed	Could not detach a partially bound session: {0}
+app.diagnostics.exportComplete	Export complete
+app.diagnostics.exportDone	Diagnostics report written to:\n{0}\n\n{1} findings, {2} trace events.
+app.diagnostics.exportFailed	The diagnostics report could not be written:\n{0}
+app.diagnostics.exportFailedTitle	Export failed
+app.diagnostics.exportJson	Export JSON...
+app.diagnostics.hierarchyBuildFailed	Scene hierarchy build failed: {0}
+app.diagnostics.jsonFilter	JSON report|*.json|All files|*.*
+app.diagnostics.loadingFailed	Loading failed: {0}
+app.diagnostics.message	Message
+app.diagnostics.presentationFailed	Background presentation failed: {0}
+app.diagnostics.previewReadFailed	Preview display read failed: {0}
+app.diagnostics.selected	Selected diagnostic / trace
+app.diagnostics.severity	Severity
+app.diagnostics.thread	Thread
+app.diagnostics.time	Time
+app.diagnostics.unobserved	Unobserved task exception: {0}
+app.dialog.diagnostics	Diagnostics
+app.dialog.key	UnityCN key
+app.dialog.keyRequired	UnityCN key required
+app.dialog.selectGame	Select Game
+app.dialog.selectKey	Select UnityCN Key
+app.dialog.unityVersion	Custom Unity Version
+app.error.abortFirst	Abort the current operation first.
+app.error.browserName	Browser name could not be read: {0}
+app.error.closeFailed	Closing failed
+app.error.keyRequiredPrompt	No UnityCN key is selected.\n\nChoose a key in the window that opens next.
+app.error.keyUnusable	The selected key is not usable.
+app.error.loadInput	Could not load input
+app.error.noAssetsSelected	No assets selected.
+app.error.noUnityCnKey	No UnityCN key is selected.
+app.error.openFirst	Open a file or folder first.
+app.error.openGameFolder	Open a game folder first.
+app.error.resetFailed	Reset failed
+app.error.sessionChanged	The loaded session changed while preparing export; try again.
+app.error.unexpected	Unexpected error
+app.export.allAssets	All assets
+app.export.canceled	Export canceled.
+app.export.done	Export done: {0} written, {1} duplicate, {2} skipped, {3} failed.
+app.export.exporting	[{0}/{1}] Exporting...
+app.export.failed	Export failed
+app.export.failedDetail	Export finished with {0} failure(s).\nSee Options > Debug > Diagnostics for details.
+app.export.filteredAssets	Filtered assets
+app.export.planning	[{0}/{1}] Planning output names{2}
+app.export.preparing	[{0}/{1}] Preparing export ({2})...
+app.export.progress	[{0}/{1}] {2} MB/s ({3} EPS) {4}
+app.export.selectedAssets	Selected assets
+app.font.atlasMissing	Bitmap font atlas is missing.
+app.font.background	Background...
+app.font.backgroundTip	Choose the preview background color
+app.font.bold	Bold (embedded fonts only)
+app.font.inputTip	Type any text to test the font
+app.font.italic	Italic (embedded fonts only)
+app.font.larger	Larger sample size
+app.font.noFamily	The embedded font does not contain a font family.
+app.font.payloadBlock	Font payload does not fit the allocated block.
+app.font.resetTip	Reset size, style and sample text
+app.font.sampleLabel	Sample text:
+app.font.sampleText	The quick brown fox jumps over the lazy dog 0123456789
+app.font.smaller	Smaller sample size
+app.font.title	Font
+app.font.titleWithName	Font: {0}
+app.font.underline	Underline (embedded fonts only)
+app.hierarchy.addingRoots	Adding {0} scene roots...
+app.hierarchy.building	Building scene hierarchy...
+app.hierarchy.canceled	Scene hierarchy build canceled (switch tabs to retry).
+app.hierarchy.children	Linking child transforms {0}/{1}
+app.hierarchy.cycles	Checking hierarchy links {0}/{1}
+app.hierarchy.failed	Scene hierarchy failed: {0}
+app.hierarchy.noMatch	No hierarchy node matched '{0}'.
+app.hierarchy.parents	Linking parent transforms {0}/{1}
+app.hierarchy.preparing	Preparing hierarchy view...
+app.hierarchy.reading	Reading scene objects {0}/{1}
+app.hierarchy.ready	Scene hierarchy: {0} roots, {1} nodes
+app.hierarchy.searchFailed	Hierarchy search failed: {0}
+app.hierarchy.selected	Selected hierarchy node '{0}  [{1}]'.
+app.hierarchy.stillBuilding	Hierarchy is still building.
+app.image.actual	Actual size
+app.image.channels	Channels
+app.image.channelsLabel	Channels: {0}
+app.image.copy	Copy image
+app.image.fit	Fit to window
+app.key.add	Add Key...
+app.key.addTitle	Add UnityCN Key
+app.key.badHex	The key must be 32 hexadecimal characters.
+app.key.badLength	The key is {0} bytes; UnityCN requires exactly 16.
+app.key.current	Current key
+app.key.editHint	The key is the 16-byte AES key written as 32 hexadecimal characters.
+app.key.editTitle	Edit UnityCN Key
+app.key.empty	UnityCN key '{0}' is empty.
+app.key.enterName	Enter a name for the key.
+app.key.hint	Click a row to tentatively select it. Double-click to edit. Key list changes are saved on OK.
+app.key.key	Key
+app.key.listLoadFailed	UnityCN key list could not be loaded: {0}
+app.key.listNull	The UnityCN key list is null.
+app.key.notFound	UnityCN key id '{0}' is not present in the key list.
+app.key.removeConfirm	Remove the key '{0}'?
+app.key.saveFailed	Could not save the UnityCN key list:\n{0}
+app.key.unnamed	Key {0}
+app.language.fileVersion	Version {0}
+app.language.loadWarnings	Some language files could not be loaded:\n{0}
+app.language.missing	The saved language file was not found; the default language is in use.
+app.language.none	No language files found in storage/i18n.
+app.language.restart	The language will change after restarting the program.
+app.language.tooNew	Language file '{0}' targets version {1}, newer than this program ({2}). Unknown fields are ignored.
+app.language.tooOld	Language file '{0}' targets version {1}, older than this program ({2}). Some translations may be missing and appear as i.something.
+app.live2d.canceled	Live2D export canceled.
+app.live2d.done	Live2D done: {0} models, {1} files.
+app.live2d.failed	Live2D export failed
+app.live2d.noneAll	No Live2D models were found. Open the whole game folder so MonoScripts and scene files are loaded together.
+app.live2d.noneFound	No Live2D models found.
+app.live2d.noneSelected	No Live2D model was found in the selected MonoBehaviours. Select a CubismModel or one of its child components.
+app.live2d.progress	Live2D {0}/{1} {2}
+app.live2d.scanningAll	Scanning Live2D models...
+app.live2d.scanningSelected	Scanning selected Live2D MonoBehaviours...
+app.load.buildingCatalog	Building catalog {0}/{1}{2}
+app.load.classSummaries	class and type summaries
+app.load.enriching	Enriching catalog{0} {1}/{2}{3}
+app.load.finishingPreview	finishing previous preview work
+app.load.mapping	Mapping containers {0}/{1}{2}
+app.load.opening	Opening {0}/{1}{2}
+app.load.preparingList	Preparing asset list {0}/{1}{2}
+app.load.readingNames	Reading asset names {0}/{1}{2}
+app.load.releasingCache	releasing previous session cache
+app.load.resolving	Resolving references {0}/{1}{2}
+app.load.waitingBinding	waiting for list binding
+app.map.notFound	UnityAssetExplorer.Map.exe was not found next to this build.\n\nBuild the solution or use publish.ps1, then try again.
+app.menu.about	About
+app.menu.advancedExport	Advanced Export
+app.menu.debug	Debug
+app.menu.displayAssetInfo	Display asset information
+app.menu.export	Export
+app.menu.file	File
+app.menu.filterType	Filter Type
+app.menu.language	Language
+app.menu.map	Map
+app.menu.options	Options
+app.menu.previewEnabled	Preview enabled
+app.menu.showUnsupported	Show unsupported asset types
+app.model.failed	3D preview failed: {0}
+app.model.noMesh	This model has no renderable mesh.
+app.model.none	No 3D model.
+app.options.animatorFbx	FBX binary
+app.options.animatorFormat	Animator format
+app.options.animatorGltf	glTF/GLB (default)
+app.options.autoReclaim	Auto reclaim
+app.options.bcAssetRipper	AssetRipper
+app.options.bcBackend	BCn backend
+app.options.bcBuiltIn	Built-in (default)
+app.options.bindAnimationClip	Bind AnimationClip
+app.options.blockRollover	Block rollover
+app.options.convertWav	Convert to WAV
+app.options.directory	Directory
+app.options.error.byteCount	Byte counts must be nonnegative 64-bit values.
+app.options.error.cacheDir	Cache directory cannot be empty.
+app.options.error.grouping	Select an export grouping mode.
+app.options.error.parallelism	Parallelism must be a positive integer, or TPL's -1.
+app.options.error.readStreams	VFS read stream count must be a nonnegative integer (0 uses the block handle).
+app.options.error.rollover	VFS rollover point must be positive. It is not a maximum entry size.
+app.options.error.writeLanes	VFS write lane count must be a positive integer. It controls concurrency, not data size.
+app.options.glbTextures	GLB textures
+app.options.group.audio	AudioClip
+app.options.group.general	General
+app.options.group.memory	Memory
+app.options.group.models	Models
+app.options.group.textures	Textures
+app.options.group.vfs	VFS
+app.options.managedDir	Managed dir
+app.options.preserveHdr	Preserve HDR
+app.options.readStreams	Read streams
+app.options.restoreTextSuffix	Restore TextAsset suffix
+app.options.selectCacheDirectory	Select the temporary cache directory
+app.options.selectManagedFolder	Select the Managed folder
+app.options.tab.cache	Cache
+app.options.tab.export	Export
+app.options.tab.general	General
+app.options.texture3dDds	DDS
+app.options.texture3dFormat	Texture3D format
+app.options.texture3dKtx2	KTX2
+app.options.texturesEmbedded	Embedded in GLB
+app.options.texturesExternal	External files (default)
+app.options.tip.aggressiveReclaim	Aggressive reclaim behavior.\n\nAlso trims the Windows working set\nApplies to automatic and manual 'Reclaim memory'\nFailure is non-fatal
+app.options.tip.animatorFormat	Animator export format.\n\n- glTF/GLB is the default\n- FBX binary is optional and uses the bundled native exporter\nBoth use the same Unity bind-pose conversion
+app.options.tip.audioWav	AudioClip export format.\n\nOff: keep the original encoded payload; the file extension follows the real container (FSB4/FSB5, ISOBMFF/MP4, WAV, Ogg, MP3)\nOn: convert FSB4/FSB5 to WAV with managed NAudio codecs\nNo audio device is opened
+app.options.tip.autoReclaim	Run managed GC after large operations.\n\nOff by default to avoid visible pauses\nReclaim only; it is not a cache limit
+app.options.tip.bcBackend	Decoder for BC1/BC3/BC4/BC5/BC7.\n\n- Built-in: the validated BCnEncoder.Net default\n- AssetRipper: alternative managed implementation for comparison\nBC6H always keeps the built-in tonemapped path\nApplies to the next load
+app.options.tip.bindClips	Bind AnimationClips when exporting Animators.\n\nOff by default\nBinding is a convenience layer, not part of the Unity Animator asset
+app.options.tip.blockRollover	VFS write block rollover size.\n\nLarger temporary files are split into sequential blocks\nAn I/O policy, not a data limit
+app.options.tip.cacheDirectory	Temporary decoded-data cache directory.\n\nCache content is runtime-only\nNever reused across sessions
+app.options.tip.glbTextures	Texture storage for GLB models.\n\n- External: shared PNG files beside the GLB (default)\n- Embedded: texture data inside the GLB\nChanges packaging only, not decoding quality
+app.options.tip.grouping	Export folder grouping.\n\n- 'By type name' groups assets by their Unity type\n- 'By container path' preserves the bundle/container layout\n- 'By source file name' groups each asset under the root input file name\n- 'Flat (no grouping)' writes files directly under the export root
+app.options.tip.hdr	HDR output policy for standalone Texture2D.\n\nOn (default): RGBAHalf and ASTC HDR export as Radiance .hdr\nOff: export as 8-bit PNG\nRadiance stores RGB only; alpha is not preserved\nModel/Spine/Live2D texture payloads stay PNG\nRaw export is unaffected\nApplies to the next load
+app.options.tip.managedDir	Managed assemblies used for MonoBehaviour layouts and MonoScript source.\n\nAssemblies are opened as read-only metadata/IL\nNo game code is executed
+app.options.tip.parallelism	Load and export worker count.\n\nPositive integer sets the worker count\nValue -1 uses TPL's automatic CPU-count choice\nControls concurrency, never a data or asset limit
+app.options.tip.readStreams	VFS read stream count.\n\n0 reuses the block handle\nPositive values increase parallel reads\nControls concurrency, not resource size
+app.options.tip.restore	Restore original TextAsset extensions.\n\nUses the asset name when the extension is known\nRaw export always keeps the original bytes
+app.options.tip.texture3dFormat	Container for standalone Texture3D export.\n\n- DDS: DirectX volume with a DX10 header (default)\n- KTX2: Khronos container for Vulkan/OpenGL tooling\nBoth keep every mip level and slice\nDDS uses legacy masks for 24-bit and packed 16-bit formats
+app.options.tip.writeLanes	VFS write lane count.\n\nPositive concurrency count\nDoes not limit how much data can be written
+app.options.title	Loading and Export options
+app.options.trimWorkingSet	Trim working set
+app.options.writeLanes	Write lanes
+app.preview.canceled	Preview canceled.
+app.preview.disabled	Preview disabled.
+app.preview.dumpFailed	Dump failed.
+app.preview.failed	Preview failed.
+app.preview.failedWith	Preview failed: {0}
+app.preview.loading	Loading preview...
+app.preview.loadingClass	Loading class layout...
+app.preview.loadingDump	Loading serialized fields...
+app.preview.missingAudio	Audio preview data is missing.
+app.preview.missingFont	Font preview data is missing.
+app.preview.missingImage	Preview image source is missing.
+app.preview.missingModel	Model preview data is missing.
+app.preview.missingVideo	Video preview data is missing.
+app.preview.noAudio	No audio data.
+app.preview.noDocument	No preview document was produced.
+app.preview.noImage	No image data.
+app.preview.noModel	No model data.
+app.preview.noVideo	No video data.
+app.preview.openPrompt	Open a file or folder to begin.
+app.preview.preparing	Preparing preview...
+app.preview.selectAsset	Select an asset to preview.
+app.preview.selectForDump	Select an asset to view its serialized fields.
+app.profile.checked	Checked
+app.profile.currentGame	Current game
+app.profile.hint	Click a row to tentatively select it. Click a column header to sort.
+app.search.error.atCharacter	{0} (at character {1})
+app.search.error.empty	Search query is empty.
+app.search.error.emptyFilterValue	Filter value cannot be empty.
+app.search.error.emptyQuote	Quoted search term cannot be empty.
+app.search.error.expectedFilterValue	Expected a filter value.
+app.search.error.expectedTerm	Expected a search term.
+app.search.error.missingParen	Missing closing ')'.
+app.search.error.missingQuote	Missing closing quote.
+app.search.error.pathValue	path: requires a value.
+app.search.error.regex	Invalid regular expression: {0}
+app.search.error.sizeValue	size: value '{0}' is not a non-negative byte count.
+app.search.error.typeValue	type: requires a value.
+app.search.error.unexpected	Unexpected '{0}'.
+app.search.hierarchyPlaceholder	Search hierarchy (Enter)
+app.search.invalidQuery	invalid query
+app.search.literalPlaceholder	Search literal (case-sensitive): name, type, container or path id
+app.search.mode	Search mode
+app.search.modeTooltip	Search mode (click to cycle):\nC = literal substring (case-sensitive)\n* = wildcard (* and ?) whole field\nR = regular expression\n\nSyntax works in every mode: size:>=56 type:Animator path:"assets/models/"\nspace = AND, | = OR, parentheses change precedence; quote spaces and regex groups.
+app.search.regexPlaceholder	Search regex; space AND, | OR, size/type/path; quote groups
+app.search.syntax	Search syntax: {0}
+app.search.wildcardPlaceholder	Search wildcard (* and ?); space AND, | OR, size/type/path
+app.settings.loadFailed	Configuration '{0}' could not be loaded: {1}. Defaults are in use; a backup was created when possible.
+app.settings.repaired	Configuration '{0}' contained invalid fields. Valid values were kept, invalid values were reset to defaults, and a backup was created.
+app.spine.canceled	Spine export canceled.
+app.spine.done	Spine done: {0} models, {1} files.
+app.spine.failed	Spine export failed
+app.spine.noneAll	No Spine models were found. Open the whole game folder so SkeletonDataAsset, AtlasAsset and their TextAssets are loaded together.
+app.spine.noneFound	No Spine models found.
+app.spine.noneSelected	No Spine model was found in the selected MonoBehaviours. Select a SkeletonDataAsset.
+app.spine.progress	Spine {0}/{1} {2}
+app.spine.scanningAll	Scanning Spine models...
+app.spine.scanningSelected	Scanning selected Spine MonoBehaviours...
+app.texture3d.sliceCount	{0} slices
+app.status.aborting	Aborting...
+app.status.assetsCount	{0} assets
+app.status.assetsShown	{0} of {1} assets shown
+app.status.canceling	Canceling...
+app.status.cnRequiresKey	Unity (CN) requires a key.
+app.status.diagnosticsCount	 ({0} diagnostics)
+app.status.enumerating	Enumerating input files...
+app.status.exportOptionsUpdated	Export options updated.
+app.status.filterCanceled	Filter canceled.
+app.status.filterFailed	Filter/sort failed: {0}
+app.status.filtered	Filtered {0} assets
+app.status.filteredProgress	Filtered {0}/{1}
+app.status.filtering	Filtering...
+app.status.filteringProgress	Filtering {0}/{1}
+app.status.keyCleared	UnityCN key cleared.
+app.status.keySelected	UnityCN key selected: {0}
+app.status.keySelectedReload	UnityCN key selected; reload files to apply it.
+app.status.loadCanceled	Load canceled.
+app.status.loaded	Finished loading {0} files with {1} assets{2}{3}
+app.status.loading	Loading...
+app.status.managedFolderNone	No Managed assembly folder selected; falling back to TypeTree/raw data.
+app.status.managedFolderSet	Managed assembly folder set for this session: {0}
+app.status.memoryReclaimed	Memory reclaimed (thorough mode).
+app.status.noKeyLoaded	No UnityCN key selected; nothing was loaded.
+app.status.noUnityFile	No Unity file could be loaded. See Options > Debug > Diagnostics.
+app.status.profileCn	Profile set to Unity (CN); select a UnityCN key before loading files.
+app.status.profileFixedVersion	Profile set to {0}; Unity version is fixed to {1}.
+app.status.profileSet	Profile set to {0}; reload files to apply it.
+app.status.ready	Ready
+app.status.reclaimingMemory	Reclaiming memory...
+app.status.settingsSaveFailed	Could not save settings: {0}
+app.status.sorted	Sorted
+app.status.sorting	Sorting {0} comparisons
+app.status.supportedShown	 ({0} supported shown)
+app.status.unityVersionAuto	Unity version: use each file's own version on the next load.
+app.status.unityVersionFixed	Unity version is fixed to {0} by {1}.
+app.status.unityVersionSet	Unity version set to {0}; applies to the next load.
+app.status.working	Working...
+app.tab.assetList	Asset List
+app.tab.classes	Asset Classes
+app.tab.dump	Dump
+app.tab.hierarchy	Scene Hierarchy
+app.tab.preview	Preview
+app.text.copy	Copy
+app.text.selectAll	Select all
+app.unityVersion.columnFiles	Files
+app.unityVersion.columnVersion	Unity version
+app.unityVersion.error.format	Enter a Unity version such as 2022.3.62f3.
+app.unityVersion.error.majorMinor	Unity major and minor parts must be numeric integers.
+app.unityVersion.error.patch	The Unity patch part must be a numeric integer.
+app.unityVersion.error.suffix	Use major.minor.patch followed only by letters, digits, '.', '-', '_' or '+'.
+app.unityVersion.fixedHint	This game plugin requires Unity {0}. The value is read-only and is applied to every load.
+app.unityVersion.hint	Applied to every SerializedFile on the next load; the current session is not changed.\nLeave the box empty to use each file's own version. The value lasts only for this program session\nand is not written to settings.json.
+app.unityVersion.loaded	Loaded Unity versions
+app.unityVersion.loadedNone	Loaded Unity versions (no files are loaded)
+app.unityVersion.nextLoad	Version for the next load
+app.unityVersion.placeholder	Automatic (use the version stored in each file)
+app.unityVersion.required	Version required by the selected game
+app.unityVersion.useFile	Use file version
+app.video.failed	Video preview failed: {0}
+app.video.noDirectory	Video preview file has no directory.
+common.all	All
+common.browse	Browse...
+common.build	Build
+common.bytes	 bytes
+common.cancel	Cancel
+common.classId	Class ID
+common.close	Close
+common.complete	complete
+common.container	Container
+common.edit	Edit...
+common.errorUnexpected	Unexpected error
+common.exit	Exit
+common.export	Export
+common.field	Field
+common.filterAll	All types|*.*
+common.grouping	Grouping
+common.hash	Hash
+common.id	ID
+common.incomplete	INCOMPLETE
+common.mode	Mode
+common.name	Name
+common.new	New
+common.newSize	New size
+common.no	no
+common.noIncomplete	no (incomplete)
+common.none	(none)
+common.ok	OK
+common.old	Old
+common.oldSize	Old size
+common.outputFolder	Output folder
+common.parallelism	Parallelism
+common.pathId	PathID
+common.refresh	Refresh
+common.relation	Relation
+common.remove	Remove
+common.reset	Reset
+common.resetDefaults	Reset defaults
+common.resolved	Resolved
+common.search	Search
+common.size	Size
+common.source	Source
+common.status	Status
+common.type	Type
+common.typeTree	TypeTree
+common.unknown	<unknown>
+common.unresolved	unresolved
+common.value	Value
+common.yes	yes
+export.layout.byContainer	By container path
+export.layout.bySource	By source file name
+export.layout.byType	By type name
+export.layout.flat	Flat (no grouping)
+export.mode.dump	Dump
+export.mode.export	Export
+export.mode.raw	Raw
+map.about.text	UnityAssetExplorer Map\nOffline asset snapshots with locators, hashes and a reference graph.\nCompare two maps or rebuild a snapshot incrementally.\n\nMap files contain metadata only: no keys and no asset payload bytes.
+map.action.about	About Map
+map.action.buildMap	Build Map...
+map.action.diffMaps	Diff Maps...
+map.action.exportSelected	Export Selected
+map.action.exportSelectedLong	Export Selected...
+map.action.exportWithDependencies	Export With Dependencies
+map.action.exportWithDependenciesLong	Export Selected With Dependencies...
+map.action.locateSources	Locate Sources...
+map.action.openMap	Open Map...
+map.action.rebuild	Rebuild
+map.action.rebuildMap	Rebuild Map (Incremental)...
+map.action.selectUnityCnKey	Select UnityCN Key...
+map.action.validateSources	Validate Sources...
+map.app.title	UnityAssetExplorer Map
+map.cli.help	UnityAssetExplorer Map\n\n  UnityAssetExplorer.Map.exe --open [map.uaemap]\n  UnityAssetExplorer.Map.exe --build [sourceRoot] [map.uaemap] [--plugin id] [--cnkey guid]\n\nWithout arguments the Map window opens normally.
+map.cli.unknownArgument	Unknown argument: {0}
+map.container.tooltip	{0}\n{1} objects · {2} bytes
+map.detail.exportable	Exportable
+map.detail.node	Node
+map.detail.nodeRange	Node range
+map.detail.objectRange	Object range
+map.detail.sha256	SHA-256
+map.detail.sourceRange	Source range
+map.dialog.baseMap	Base map
+map.dialog.baseMapInfo	{0} [{1}] · {2} · {3}
+map.dialog.buildHint	Map files contain metadata, source/asset SHA-256 hashes, object locators and the reference graph.\nThey never contain game keys or asset payload bytes.
+map.dialog.buildMap	Build Map
+map.dialog.diff	Map Diff
+map.dialog.exportFailedCount	Export finished with {0} failure(s).
+map.dialog.exportMap	Export Map
+map.dialog.exportSelection	Export Map Selection
+map.dialog.gamePlugin	Game Plugin
+map.dialog.key	UnityCN Key
+map.dialog.mapFile	Map file
+map.dialog.openMap	Open Map
+map.dialog.outputMap	Output map
+map.dialog.plugin	Map Plugin
+map.dialog.rebuildHint	Unchanged sources are copied from the base map by relative path, size and UTC mtime.\nChanged, failed and new sources are re-indexed; removed sources are dropped.\nThe output must be a different file from the base map.
+map.dialog.rebuildMap	Rebuild Map (Incremental)
+map.dialog.saveMap	Save map
+map.dialog.saveRebuiltMap	Save rebuilt map
+map.dialog.selectKey	Select UnityCN Key
+map.dialog.selectKeyHint	Select a key from storage/cnkeys.json.
+map.dialog.sourceRoot	Source root
+map.dialog.sourceValidation	Missing: {0}\nSize changed: {1}\n\nUse Locate Sources to point at the current game root, or rebuild the map.
+map.dialog.unityCnKey	UnityCN key
+map.dialog.validateSources	Validate Sources
+map.diff.added	Added
+map.diff.allChanges	All changes
+map.diff.canceled	Comparison canceled.
+map.diff.changed	Changed
+map.diff.compare	Compare
+map.diff.comparingObjects	Comparing objects...
+map.diff.comparingSources	Comparing sources...
+map.diff.comparingTypes	Comparing types and containers...
+map.diff.complete	Diff complete.
+map.diff.containers	Containers
+map.diff.dataSize	Data size
+map.diff.failed	Comparison failed.
+map.diff.legend	Green = added · Red = removed · Yellow = changed. Choose two maps and compare.
+map.diff.newBytes	New bytes
+map.diff.newCount	New count
+map.diff.newHash	New SHA-256
+map.diff.newMap	New map
+map.diff.newState	New state
+map.diff.objects	Objects
+map.diff.objectsAdded	Objects added
+map.diff.objectsChanged	Objects changed
+map.diff.objectsCount	{0} objects
+map.diff.objectsRemoved	Objects removed
+map.diff.oldBytes	Old bytes
+map.diff.oldCount	Old count
+map.diff.oldHash	Old SHA-256
+map.diff.oldMap	Old map
+map.diff.oldState	Old state
+map.diff.queryFailed	Object diff query failed: {0}
+map.diff.removed	Removed
+map.diff.same	Same
+map.diff.selectNew	Select an existing new map file.
+map.diff.selectOld	Select an existing old map file.
+map.diff.show	Show
+map.diff.sources	Sources
+map.diff.sourcesAdded	Sources added
+map.diff.sourcesChanged	Sources changed
+map.diff.sourcesRemoved	Sources removed
+map.diff.status	Objects: {0} added, {1} removed, {2} changed · Sources: {3} added, {4} removed, {5} changed
+map.diff.summary	Summary
+map.diff.types	Types
+map.error.baseMapMissing	The base map does not exist.
+map.error.formatUnsupported	Map format {0} is not supported by this build ({1}).
+map.error.keyRequired	This map uses Unity (CN). Select a 16-byte UnityCN key first.
+map.error.keyRequired16	The selected Unity (CN) plugin requires a 16-byte UnityCN key.
+map.error.keyRequiredExport	This map uses Unity (CN); select a 16-byte UnityCN key before exporting.
+map.error.noMetadata	The map has no metadata row.
+map.error.noObjectsSelected	No objects are selected.
+map.error.objectsUnresolved	{0} selected object(s) were not found in the selectively opened source ranges. First: {1}
+map.error.openBaseMapFirst	Open the map you want to update first.
+map.error.outputSameAsBase	Choose an output file different from the base map.
+map.error.pluginNotImplemented	Map plugin '{0}' is not implemented by this build. Browsing is available; export is disabled.
+map.error.pluginNotRebuildable	Map plugin '{0}' is not implemented by this build, so the map cannot be rebuilt.
+map.error.rowsGone	The selected map rows no longer exist.
+map.error.selectKey	Select a UnityCN key from storage/cnkeys.json.
+map.error.selectOutput	Select the output map file.
+map.error.selectOutputFolder	Select an existing output folder.
+map.error.selectPlugin	Select a game plugin.
+map.error.selectSourceRoot	Select an existing source root.
+map.error.sourcesMissing	{0} map source file(s) are missing or were moved. Use Locate Sources first. First missing: {1}
+map.export.includeDependencies	Include dependencies
+map.export.selectedObjects	Selected objects: {0}
+map.export.stage.exporting	Exporting...
+map.export.stage.planning	Planning...
+map.filter.map	UnityAssetExplorer Map (*.uaemap)|*.uaemap|All files (*.*)|*.*
+map.info.complete	Complete
+map.info.created	Created (UTC)
+map.info.errors	Errors
+map.info.files	Serialized files
+map.info.formatVersion	Format version
+map.info.gamePlugin	Game plugin
+map.info.hash	Hash
+map.info.mapFile	Map file
+map.info.objectBytes	Object bytes
+map.info.objects	Objects
+map.info.references	References
+map.info.rootPath	Root path
+map.info.sourceBytes	Source bytes
+map.info.sources	Sources
+map.info.units	Container units
+map.info.warnings	Warnings
+map.key.badHex	UnityCN key '{0}' is not valid hexadecimal.
+map.key.badLength	UnityCN key '{0}' is {1} bytes; 16 are required.
+map.key.listLoadFailed	UnityCN key list could not be loaded: {0}
+map.key.noneSelected	No UnityCN key is selected.
+map.key.notFound	UnityCN key '{0}' is not present in the key list.
+map.key.unnamed	Unnamed key
+map.language.fileVersion	Version {0}
+map.language.loadWarnings	Some language files could not be loaded:\n{0}
+map.language.missing	The saved language file was not found; the default language is in use.
+map.language.none	No language files found in storage/map-i18n.
+map.language.restart	The language will change after restarting the program.
+map.language.tooNew	Language file '{0}' targets version {1}, newer than this program ({2}). Unknown fields are ignored.
+map.language.tooOld	Language file '{0}' targets version {1}, older than this program ({2}). Some translations may be missing and appear as i.something.
+map.menu.file	File
+map.menu.help	Help
+map.menu.language	Language
+map.menu.options	Options
+map.menu.options.language	Language
+map.menu.view	View
+map.plugin.standard	Unity (Standard)
+map.progress.copying	Copying unchanged sources
+map.progress.hashing	Hashing sources
+map.progress.indexing	Indexing
+map.progress.resolving	Resolving references
+map.progress.scanning	Scanning sources
+map.progress.writingSources	Writing sources
+map.search.label	Search
+map.search.tooltip	Search name, container or type
+map.source.empty	empty
+map.source.failed	failed
+map.source.indexed	indexed
+map.source.tooltip	{0}\n{1} bytes\nSHA-256 {2}
+map.status.buildCanceled	Map build canceled.
+map.status.buildFailed	Map build failed.
+map.status.building	Building map...
+map.status.built	Map built: {0}
+map.status.canceling	Canceling current operation...
+map.status.exportCanceled	Export canceled.
+map.status.exportDone	Export done: {0} written, {1} duplicate, {2} skipped, {3} failed.
+map.status.exportFailed	Export failed.
+map.status.exporting	Exporting...
+map.status.keyRequired	UnityCN key is required for this map.
+map.status.keySelected	UnityCN key: {0}
+map.status.loaded	{0} [{1}] · {2} objects · {3} · {4}
+map.status.objects	{0} objects
+map.status.objectsMatching	{0} objects matching '{1}'
+map.status.searchFailed	Search failed: {0}
+map.status.selectObjects	Select one or more map objects first.
+map.status.selectedCount	{0} selected
+map.status.sourceRoot	Source root: {0}
+map.status.sourceValidation	Sources: {0} valid, {1} missing, {2} size-changed
+map.status.sourceValidationCanceled	Source validation canceled.
+map.status.sourceValidationFailed	Source validation failed.
+map.status.start	Open or build a map.
+map.status.validatingSources	Validating sources...
+map.status.validatingSourcesCount	Validating sources... {0}/{1}
+map.tab.containers	Containers
+map.tab.dependencies	Dependencies
+map.tab.details	Details
+map.tab.mapInfo	Map Info
+map.tab.referencedBy	Referenced By
+map.tab.sources	Sources
+map.title.file	UnityAssetExplorer Map - {0}
+map.tree.allContainers	All containers
+map.tree.allSources	All sources
+map.type.all	All types
+map.type.label	Type
+map.view.duplicates	Show only duplicate hashes
+map.view.orphans	Show only orphan assets

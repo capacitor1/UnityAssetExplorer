@@ -172,21 +172,20 @@ internal sealed class MapReader : IDisposable
         SqliteConnection.ClearAllPools();
     }
 
-    private static MapInfo ReadInfo(SqliteConnection connection)
+    internal static MapInfo ReadInfo(SqliteConnection connection, string schema = "main")
     {
         using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT format_version, plugin_id, plugin_name, created_utc, complete, root_path,
                    source_count, unit_count, file_count, object_count, reference_count, error_count,
                    warning_count, total_source_bytes, total_object_bytes, hash_algorithm
-            FROM map_info WHERE id = 1;
+            FROM {schema}.map_info WHERE id = 1;
             """;
         using var reader = command.ExecuteReader();
-        if (!reader.Read()) throw new InvalidDataException("The map has no metadata row.");
+        if (!reader.Read()) throw new InvalidDataException(MapI18n.T("map.error.noMetadata"));
         var format = reader.GetInt32(0);
         if (format != MapDatabase.FormatVersion)
-            throw new InvalidDataException(
-                $"Map format {format} is not supported by this build ({MapDatabase.FormatVersion}).");
+            throw new InvalidDataException(MapI18n.T("map.error.formatUnsupported", format, MapDatabase.FormatVersion));
         return new(
             format,
             reader.GetString(1),
@@ -206,12 +205,12 @@ internal sealed class MapReader : IDisposable
             reader.GetString(15));
     }
 
-    private static List<MapSourceRow> ReadSources(SqliteConnection connection)
+    internal static List<MapSourceRow> ReadSources(SqliteConnection connection, string schema = "main")
     {
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT id, relative_path, size, hash, status, error
-            FROM sources ORDER BY relative_path COLLATE NOCASE, id;
+        command.CommandText = $"""
+            SELECT id, relative_path, size, mtime_utc, hash, status, error
+            FROM {schema}.sources ORDER BY relative_path COLLATE NOCASE, id;
             """;
         using var reader = command.ExecuteReader();
         var result = new List<MapSourceRow>();
@@ -221,9 +220,10 @@ internal sealed class MapReader : IDisposable
                 reader.GetInt64(0),
                 reader.GetString(1),
                 reader.GetInt64(2),
-                (byte[])reader[3],
-                reader.GetInt32(4),
-                reader.IsDBNull(5) ? null : reader.GetString(5)));
+                reader.GetInt64(3),
+                (byte[])reader[4],
+                reader.GetInt32(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6)));
         }
         return result;
     }

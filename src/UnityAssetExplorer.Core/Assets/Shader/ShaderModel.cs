@@ -140,6 +140,8 @@ public sealed record ShaderReadOptions
 {
     public bool UncompressedBlob { get; init; }
     public bool BlobDataBlocksAfterSentinel { get; init; }
+    /// <summary>Four compression-metadata collections follow <c>compressedBlob</c> before the stage counts.</summary>
+    public bool HasCompressedProgramMetadata { get; init; }
     public bool SplitKeywordIndices { get; init; }
     public bool HasAdditionalBlobFlag { get; init; }
     public bool HasProgramHash { get; init; }

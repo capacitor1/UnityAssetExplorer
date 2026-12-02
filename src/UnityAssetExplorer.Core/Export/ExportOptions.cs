@@ -1,4 +1,5 @@
 using UnityAssetExplorer.Core.Assets.Animation.AnimationClip;
+using UnityAssetExplorer.Core.Assets.Texture3D;
 using UnityAssetExplorer.Core.IO.Cache;
 using UnityAssetExplorer.Core.Session;
 
@@ -32,6 +33,12 @@ public sealed record ExportOptions
 
     /// <summary>Animator model format. Default remains GLB; FBX is always binary.</summary>
     public AnimatorExportFormat AnimatorExportFormat { get; init; } = AnimatorExportFormat.Gltf;
+
+    /// <summary>
+    /// Texture3D container. DDS is the default volume format for DirectX tooling; KTX2 is the
+    /// cross-platform alternative. Both preserve every mip and slice.
+    /// </summary>
+    public Texture3DExportFormat Texture3DExportFormat { get; init; } = Texture3DExportFormat.Dds;
 
     /// <summary>
     /// AudioClip payload policy. Default keeps the encoded payload and names it after the real

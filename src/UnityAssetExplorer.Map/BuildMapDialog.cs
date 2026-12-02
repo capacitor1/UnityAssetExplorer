@@ -9,16 +9,16 @@ internal sealed class BuildMapDialog : Form
     private readonly ComboBox _unityCnKey = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     private readonly TextBox _root = new() { Dock = DockStyle.Fill };
     private readonly TextBox _output = new() { Dock = DockStyle.Fill };
-    private readonly Button _browseRoot = new() { Text = "Browse...", AutoSize = true };
-    private readonly Button _browseOutput = new() { Text = "Browse...", AutoSize = true };
-    private readonly Button _build = new() { Text = "Build", AutoSize = true, DialogResult = DialogResult.None };
-    private readonly Button _cancel = new() { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+    private readonly Button _browseRoot = new() { Text = MapI18n.T("common.browse"), AutoSize = true };
+    private readonly Button _browseOutput = new() { Text = MapI18n.T("common.browse"), AutoSize = true };
+    private readonly Button _build = new() { Text = MapI18n.T("common.build"), AutoSize = true, DialogResult = DialogResult.None };
+    private readonly Button _cancel = new() { Text = MapI18n.T("common.cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
     private readonly MapUnityCnKeyStore _keyStore = MapUnityCnKeyStore.Load();
 
     public BuildMapDialog(string? initialRoot = null, string? initialOutput = null, string? initialPlugin = null,
         Guid? initialUnityCnKey = null)
     {
-        Text = "Build Map";
+        Text = MapI18n.T("map.dialog.buildMap");
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(760, 300);
         MinimumSize = new Size(660, 300);
@@ -81,16 +81,16 @@ internal sealed class BuildMapDialog : Form
         for (var row = 0; row < 5; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        layout.Controls.Add(new Label { Text = "Game Plugin", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        layout.Controls.Add(new Label { Text = MapI18n.T("map.dialog.gamePlugin"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
         layout.Controls.Add(_plugin, 1, 0);
         layout.SetColumnSpan(_plugin, 2);
-        layout.Controls.Add(new Label { Text = "UnityCN key", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+        layout.Controls.Add(new Label { Text = MapI18n.T("map.dialog.unityCnKey"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
         layout.Controls.Add(_unityCnKey, 1, 1);
         layout.SetColumnSpan(_unityCnKey, 2);
-        layout.Controls.Add(new Label { Text = "Source root", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
+        layout.Controls.Add(new Label { Text = MapI18n.T("map.dialog.sourceRoot"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
         layout.Controls.Add(_root, 1, 2);
         layout.Controls.Add(_browseRoot, 2, 2);
-        layout.Controls.Add(new Label { Text = "Map file", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 3);
+        layout.Controls.Add(new Label { Text = MapI18n.T("map.dialog.mapFile"), AutoSize = true, Anchor = AnchorStyles.Left }, 0, 3);
         layout.Controls.Add(_output, 1, 3);
         layout.Controls.Add(_browseOutput, 2, 3);
 
@@ -99,8 +99,7 @@ internal sealed class BuildMapDialog : Form
             AutoSize = true,
             Dock = DockStyle.Fill,
             ForeColor = SystemColors.GrayText,
-            Text = "Map files contain metadata, source/asset SHA-256 hashes, object locators and the reference graph.\r\n" +
-                   "They never contain game keys or asset payload bytes.",
+            Text = MapI18n.T("map.dialog.buildHint"),
         };
         layout.Controls.Add(hint, 0, 4);
         layout.SetColumnSpan(hint, 3);
@@ -132,8 +131,8 @@ internal sealed class BuildMapDialog : Form
         {
             using var dialog = new SaveFileDialog
             {
-                Title = "Save map",
-                Filter = "UnityAssetExplorer Map (*.uaemap)|*.uaemap|All files (*.*)|*.*",
+                Title = MapI18n.T("map.dialog.saveMap"),
+                Filter = MapI18n.T("map.filter.map"),
                 DefaultExt = "uaemap",
                 AddExtension = true,
                 OverwritePrompt = true,
@@ -144,17 +143,20 @@ internal sealed class BuildMapDialog : Form
         {
             if (_plugin.SelectedItem is not PluginItem item)
             {
-                MessageBox.Show(this, "Select a game plugin.", "Build Map", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, MapI18n.T("map.error.selectPlugin"), MapI18n.T("map.dialog.buildMap"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (!Directory.Exists(_root.Text))
             {
-                MessageBox.Show(this, "Select an existing source root.", "Build Map", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, MapI18n.T("map.error.selectSourceRoot"), MapI18n.T("map.dialog.buildMap"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (string.IsNullOrWhiteSpace(_output.Text))
             {
-                MessageBox.Show(this, "Select the output map file.", "Build Map", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, MapI18n.T("map.error.selectOutput"), MapI18n.T("map.dialog.buildMap"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             byte[]? unityCnKey = null;
@@ -162,7 +164,7 @@ internal sealed class BuildMapDialog : Form
             {
                 if (_unityCnKey.SelectedItem is not KeyItem key)
                 {
-                    MessageBox.Show(this, "Select a UnityCN key from storage/cnkeys.json.", "Build Map",
+                    MessageBox.Show(this, MapI18n.T("map.error.selectKey"), MapI18n.T("map.dialog.buildMap"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }

@@ -41,7 +41,7 @@ internal sealed class VirtualTreeView : ListView
         UseCompatibleStateImageBehavior = false;
         BorderStyle = BorderStyle.FixedSingle;
         BackColor = SystemColors.Window;
-        Columns.Add(new ColumnHeader { Text = "Scene Hierarchy", Width = 600 });
+        Columns.Add(new ColumnHeader { Text = AppI18n.T("app.tab.hierarchy"), Width = 600 });
         RetrieveVirtualItem += OnRetrieveVirtualItem;
         ItemSelectionChanged += (_, _) => RaiseSelectionChanged();
         DrawItem += OnDrawItem;

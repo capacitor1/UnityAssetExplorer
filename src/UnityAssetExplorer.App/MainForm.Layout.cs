@@ -10,8 +10,8 @@ public sealed partial class MainForm
         SuspendLayout();
 
         _menu = new MenuStrip { BackColor = SystemColors.MenuBar };
-        _filterTypeMenu = new ToolStripMenuItem("Filter Type");
-        _allTypesItem = new ToolStripMenuItem("All") { CheckOnClick = true, Checked = true };
+        _filterTypeMenu = new ToolStripMenuItem(AppI18n.T("app.menu.filterType"));
+        _allTypesItem = new ToolStripMenuItem(AppI18n.T("common.all")) { CheckOnClick = true, Checked = true };
         _allTypesItem.Click += OnAllTypesClick;
         _filterTypeMenu.DropDownItems.Add(_allTypesItem);
 
@@ -62,12 +62,12 @@ public sealed partial class MainForm
             SizeMode = TabSizeMode.Fixed,
         };
         _previewPage = BuildPreviewPage();
-        _dumpPage = new TabPage("Dump");
+        _dumpPage = new TabPage(AppI18n.T("app.tab.dump"));
         _dumpViewer = new TextViewer { Dock = DockStyle.Fill };
         _dumpPage.Controls.Add(_dumpViewer);
         _dumpMessage = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
             BackColor = SystemColors.ControlDark, ForeColor = SystemColors.ControlLightLight,
-            Text = "Select an asset to view its serialized fields." };
+            Text = AppI18n.T("app.preview.selectForDump") };
         _dumpPage.Controls.Add(_dumpMessage);
         _rightTabs.Controls.AddRange([_previewPage, _dumpPage]);
         _rightTabs.SelectedIndexChanged += (_, _) =>
@@ -82,7 +82,7 @@ public sealed partial class MainForm
         {
             Spring = true,
             TextAlign = ContentAlignment.MiddleLeft,
-            Text = "Ready to go",
+            Text = AppI18n.T("app.status.ready"),
         };
         _statusStrip = new StatusStrip { BackColor = SystemColors.MenuBar };
         _statusStrip.Items.Add(_statusLabel);
@@ -100,20 +100,20 @@ public sealed partial class MainForm
 
     private ToolStripMenuItem BuildFileMenu()
     {
-        var menu = new ToolStripMenuItem("File");
+        var menu = new ToolStripMenuItem(AppI18n.T("app.menu.file"));
 
-        var loadFile = new ToolStripMenuItem("Load file") { ShortcutKeys = Keys.Control | Keys.O };
+        var loadFile = new ToolStripMenuItem(AppI18n.T("app.action.loadFile")) { ShortcutKeys = Keys.Control | Keys.O };
         loadFile.Click += OnLoadFile;
-        var loadFolder = new ToolStripMenuItem("Load folder")
+        var loadFolder = new ToolStripMenuItem(AppI18n.T("app.action.loadFolder"))
         {
             ShortcutKeys = Keys.Control | Keys.Shift | Keys.O,
         };
         loadFolder.Click += OnLoadFolder;
-        var reset = new ToolStripMenuItem("Reset") { ShortcutKeys = Keys.Control | Keys.R };
+        var reset = new ToolStripMenuItem(AppI18n.T("app.action.reset")) { ShortcutKeys = Keys.Control | Keys.R };
         reset.Click += OnReset;
-        _abortMenuItem = new ToolStripMenuItem("Abort") { Enabled = false };
+        _abortMenuItem = new ToolStripMenuItem(AppI18n.T("app.action.abort")) { Enabled = false };
         _abortMenuItem.Click += OnAbort;
-        var exit = new ToolStripMenuItem("Exit");
+        var exit = new ToolStripMenuItem(AppI18n.T("common.exit"));
         exit.Click += OnExit;
 
         menu.DropDownItems.AddRange([loadFile, loadFolder, new ToolStripSeparator(), reset,
@@ -123,31 +123,33 @@ public sealed partial class MainForm
 
     private ToolStripMenuItem BuildOptionsMenu()
     {
-        var menu = new ToolStripMenuItem("Options");
+        var menu = new ToolStripMenuItem(AppI18n.T("app.menu.options"));
 
-        var game = new ToolStripMenuItem("Select Game...");
+        var game = new ToolStripMenuItem(AppI18n.T("app.action.selectGame"));
         game.Click += OnSelectGame;
-        var unityCnKey = new ToolStripMenuItem("Select UnityCN Key");
+        var unityCnKey = new ToolStripMenuItem(AppI18n.T("app.action.selectUnityCnKey"));
         unityCnKey.Click += OnSelectUnityCnKey;
-        var unityVersion = new ToolStripMenuItem("Custom Unity Version...");
+        var unityVersion = new ToolStripMenuItem(AppI18n.T("app.action.customUnityVersion"));
         unityVersion.Click += OnCustomUnityVersion;
-        var exportOptions = new ToolStripMenuItem("Export options...");
+        var exportOptions = new ToolStripMenuItem(AppI18n.T("app.action.exportOptions"));
         exportOptions.Click += OnExportOptions;
+        _languageMenu = new ToolStripMenuItem(AppI18n.T("app.menu.language"));
+        _languageMenu.DropDownOpening += (_, _) => RebuildLanguageMenu();
 
-        _previewEnabledItem = new ToolStripMenuItem("Preview enabled") { CheckOnClick = true };
+        _previewEnabledItem = new ToolStripMenuItem(AppI18n.T("app.menu.previewEnabled")) { CheckOnClick = true };
         _previewEnabledItem.Checked = _previewEnabled;
         _previewEnabledItem.CheckedChanged += OnPreviewEnabledChanged;
 
-        _displayInfoItem = new ToolStripMenuItem("Display asset information") { CheckOnClick = true };
+        _displayInfoItem = new ToolStripMenuItem(AppI18n.T("app.menu.displayAssetInfo")) { CheckOnClick = true };
         _displayInfoItem.Checked = _displayAssetInfo;
         _displayInfoItem.CheckedChanged += OnDisplayInfoChanged;
 
-        _showAllTypesItem = new ToolStripMenuItem("Show unsupported asset types") { CheckOnClick = true };
+        _showAllTypesItem = new ToolStripMenuItem(AppI18n.T("app.menu.showUnsupported")) { CheckOnClick = true };
         _showAllTypesItem.Checked = _showAllTypes;
         _showAllTypesItem.CheckedChanged += OnShowAllTypesChanged;
 
-        var debug = new ToolStripMenuItem("Debug");
-        var diagnostics = new ToolStripMenuItem("Diagnostics...");
+        var debug = new ToolStripMenuItem(AppI18n.T("app.menu.debug"));
+        var diagnostics = new ToolStripMenuItem(AppI18n.T("app.action.diagnostics"));
         diagnostics.Click += (_, _) =>
         {
             var diagnosticsSnapshot = (_session?.Diagnostics.Snapshot() ?? []).Concat(_hostDiagnostics.Snapshot()).ToArray();
@@ -156,45 +158,45 @@ public sealed partial class MainForm
         };
         debug.DropDownItems.Add(diagnostics);
 
-        var reclaim = new ToolStripMenuItem("Reclaim memory");
+        var reclaim = new ToolStripMenuItem(AppI18n.T("app.action.reclaimMemory"));
         reclaim.Click += OnReclaimMemory;
 
         menu.DropDownItems.AddRange([game, unityCnKey, unityVersion, new ToolStripSeparator(), exportOptions,
-            new ToolStripSeparator(), _previewEnabledItem, _displayInfoItem, _showAllTypesItem,
+            _languageMenu, new ToolStripSeparator(), _previewEnabledItem, _displayInfoItem, _showAllTypesItem,
             new ToolStripSeparator(), reclaim, debug]);
         return menu;
     }
 
     private ToolStripMenuItem BuildExportMenu()
     {
-        var menu = new ToolStripMenuItem("Export");
+        var menu = new ToolStripMenuItem(AppI18n.T("app.menu.export"));
 
-        var all = new ToolStripMenuItem("All assets");
+        var all = new ToolStripMenuItem(AppI18n.T("app.export.allAssets"));
         all.Click += OnExportAll;
-        var selected = new ToolStripMenuItem("Selected assets");
+        var selected = new ToolStripMenuItem(AppI18n.T("app.export.selectedAssets"));
         selected.Click += OnExportSelected;
-        var filtered = new ToolStripMenuItem("Filtered assets");
+        var filtered = new ToolStripMenuItem(AppI18n.T("app.export.filteredAssets"));
         filtered.Click += OnExportFiltered;
 
-        var raw = new ToolStripMenuItem("Raw");
-        var rawAll = new ToolStripMenuItem("All assets");
+        var raw = new ToolStripMenuItem(AppI18n.T("export.mode.raw"));
+        var rawAll = new ToolStripMenuItem(AppI18n.T("app.export.allAssets"));
         rawAll.Click += OnExportAllRaw;
-        var rawSelected = new ToolStripMenuItem("Selected assets");
+        var rawSelected = new ToolStripMenuItem(AppI18n.T("app.export.selectedAssets"));
         rawSelected.Click += OnExportSelectedRaw;
-        var rawFiltered = new ToolStripMenuItem("Filtered assets");
+        var rawFiltered = new ToolStripMenuItem(AppI18n.T("app.export.filteredAssets"));
         rawFiltered.Click += OnExportFilteredRaw;
         raw.DropDownItems.AddRange([rawAll, rawSelected, rawFiltered]);
 
-        var dump = new ToolStripMenuItem("Dump");
-        var dumpAll = new ToolStripMenuItem("All assets");
+        var dump = new ToolStripMenuItem(AppI18n.T("export.mode.dump"));
+        var dumpAll = new ToolStripMenuItem(AppI18n.T("app.export.allAssets"));
         dumpAll.Click += OnExportAllDump;
-        var dumpSelected = new ToolStripMenuItem("Selected assets");
+        var dumpSelected = new ToolStripMenuItem(AppI18n.T("app.export.selectedAssets"));
         dumpSelected.Click += OnExportSelectedDump;
-        var dumpFiltered = new ToolStripMenuItem("Filtered assets");
+        var dumpFiltered = new ToolStripMenuItem(AppI18n.T("app.export.filteredAssets"));
         dumpFiltered.Click += OnExportFilteredDump;
         dump.DropDownItems.AddRange([dumpAll, dumpSelected, dumpFiltered]);
 
-        var exportOptions = new ToolStripMenuItem("Export options...");
+        var exportOptions = new ToolStripMenuItem(AppI18n.T("app.action.exportOptions"));
         exportOptions.Click += OnExportOptions;
 
         menu.DropDownItems.AddRange([all, selected, filtered, new ToolStripSeparator(), raw, dump,
@@ -204,10 +206,10 @@ public sealed partial class MainForm
 
     private ToolStripMenuItem BuildAdvancedExportMenu()
     {
-        var menu = new ToolStripMenuItem("Advanced Export");
+        var menu = new ToolStripMenuItem(AppI18n.T("app.menu.advancedExport"));
 
-        var live2D = new ToolStripMenuItem("Cubism L2D");
-        var preferOriginal = new ToolStripMenuItem("Prefer existing TextAssets")
+        var live2D = new ToolStripMenuItem(AppI18n.T("app.advanced.cubism"));
+        var preferOriginal = new ToolStripMenuItem(AppI18n.T("app.advanced.preferOriginal"))
         {
             CheckOnClick = true,
             Checked = _settings.PreferOriginalLive2DTextAssets,
@@ -217,16 +219,16 @@ public sealed partial class MainForm
             _settings.PreferOriginalLive2DTextAssets = preferOriginal.Checked;
             SaveSettings();
         };
-        var live2DAll = new ToolStripMenuItem("Export All");
+        var live2DAll = new ToolStripMenuItem(AppI18n.T("app.advanced.exportAll"));
         live2DAll.Click += OnExportLive2DAll;
-        var live2DSelected = new ToolStripMenuItem("Export From Selected MonoBehaviour");
+        var live2DSelected = new ToolStripMenuItem(AppI18n.T("app.advanced.exportSelectedMonoBehaviour"));
         live2DSelected.Click += OnExportLive2DSelected;
         live2D.DropDownItems.AddRange([preferOriginal, new ToolStripSeparator(), live2DAll, live2DSelected]);
 
-        var spine = new ToolStripMenuItem("Spine");
-        var spineAll = new ToolStripMenuItem("Export All");
+        var spine = new ToolStripMenuItem(AppI18n.T("app.advanced.spine"));
+        var spineAll = new ToolStripMenuItem(AppI18n.T("app.advanced.exportAll"));
         spineAll.Click += OnExportSpineAll;
-        var spineSelected = new ToolStripMenuItem("Export From Selected MonoBehaviour");
+        var spineSelected = new ToolStripMenuItem(AppI18n.T("app.advanced.exportSelectedMonoBehaviour"));
         spineSelected.Click += OnExportSpineSelected;
         spine.DropDownItems.AddRange([spineAll, spineSelected]);
 
@@ -236,10 +238,10 @@ public sealed partial class MainForm
 
     private ToolStripMenuItem BuildMapMenu()
     {
-        var menu = new ToolStripMenuItem("Map");
-        var open = new ToolStripMenuItem("Open Map...");
+        var menu = new ToolStripMenuItem(AppI18n.T("app.menu.map"));
+        var open = new ToolStripMenuItem(AppI18n.T("map.action.openMap"));
         open.Click += (_, _) => LaunchMap(["--open"]);
-        var build = new ToolStripMenuItem("Build Map...");
+        var build = new ToolStripMenuItem(AppI18n.T("map.action.buildMap"));
         build.Click += (_, _) => LaunchMap(["--build"]);
         menu.DropDownItems.AddRange([open, build]);
         return menu;
@@ -247,7 +249,7 @@ public sealed partial class MainForm
 
     private ToolStripMenuItem BuildAboutMenu()
     {
-        var menu = new ToolStripMenuItem("About");
+        var menu = new ToolStripMenuItem(AppI18n.T("app.menu.about"));
         menu.Click += (_, _) =>
         {
             using var dialog = new AboutDialog();
@@ -258,11 +260,11 @@ public sealed partial class MainForm
 
     private TabPage BuildHierarchyPage()
     {
-        var page = new TabPage("Scene Hierarchy");
+        var page = new TabPage(AppI18n.T("app.tab.hierarchy"));
         _treeSearch = new TextBox
         {
             Dock = DockStyle.Top,
-            PlaceholderText = "Search hierarchy (Enter)",
+            PlaceholderText = AppI18n.T("app.search.hierarchyPlaceholder"),
         };
         _treeSearch.KeyDown += OnTreeSearchKeyDown;
         _sceneTreeView = new VirtualTreeView { Dock = DockStyle.Fill };
@@ -283,11 +285,11 @@ public sealed partial class MainForm
 
     private TabPage BuildAssetListPage()
     {
-        var page = new TabPage("Asset List");
+        var page = new TabPage(AppI18n.T("app.tab.assetList"));
         _listSearch = new TextBox
         {
             Dock = DockStyle.Fill,
-            PlaceholderText = "Search literal (case-sensitive): name, type, container or path id",
+            PlaceholderText = AppI18n.T("app.search.literalPlaceholder"),
             Margin = new Padding(0, 1, 2, 1),
         };
         _listSearch.TextChanged += OnListSearchTextChanged;
@@ -300,17 +302,11 @@ public sealed partial class MainForm
             FlatStyle = FlatStyle.Flat,
             TabStop = false,
             Margin = new Padding(0),
-            AccessibleName = "Search mode",
+            AccessibleName = AppI18n.T("app.search.mode"),
         };
         _searchModeButton.Click += OnSearchModeClick;
         _searchToolTip = new ToolTip();
-        _searchToolTip.SetToolTip(_searchModeButton,
-            "Search mode (click to cycle):\r\n" +
-            "C = literal substring (case-sensitive)\r\n" +
-            "* = wildcard (* and ?) whole field\r\n" +
-            "R = regular expression\r\n\r\n" +
-            "Syntax works in every mode: size:>=56 type:Animator path:\"assets/models/\"\r\n" +
-            "space = AND, | = OR, parentheses change precedence; quote spaces and regex groups.");
+        _searchToolTip.SetToolTip(_searchModeButton, AppI18n.T("app.search.modeTooltip"));
 
         var searchRow = new TableLayoutPanel
         {
@@ -340,26 +336,26 @@ public sealed partial class MainForm
             BackColor = SystemColors.Window,
         };
         _assetListView.Columns.AddRange([
-            new ColumnHeader { Text = "Name", Width = 170 },
-            new ColumnHeader { Text = "Container", Width = 120 },
-            new ColumnHeader { Text = "Type", Width = 100 },
-            new ColumnHeader { Text = "PathID", Width = 90 },
-            new ColumnHeader { Text = "Size", Width = 70 },
+            new ColumnHeader { Text = AppI18n.T("common.name"), Width = 170 },
+            new ColumnHeader { Text = AppI18n.T("common.container"), Width = 120 },
+            new ColumnHeader { Text = AppI18n.T("common.type"), Width = 100 },
+            new ColumnHeader { Text = AppI18n.T("common.pathId"), Width = 90 },
+            new ColumnHeader { Text = AppI18n.T("common.size"), Width = 70 },
         ]);
         _assetListView.RetrieveVirtualItem += OnRetrieveVirtualItem;
         _assetListView.ItemSelectionChanged += OnAssetSelectionChanged;
         _assetListView.ColumnClick += OnAssetListColumnClick;
 
         var listMenu = new ContextMenuStrip();
-        var copyName = new ToolStripMenuItem("Copy name");
+        var copyName = new ToolStripMenuItem(AppI18n.T("app.action.copyName"));
         copyName.Click += OnCopySelectedName;
-        var copyPathId = new ToolStripMenuItem("Copy path id");
+        var copyPathId = new ToolStripMenuItem(AppI18n.T("app.action.copyPathId"));
         copyPathId.Click += OnCopySelectedPathId;
-        var exportSelected = new ToolStripMenuItem("Export selected assets");
+        var exportSelected = new ToolStripMenuItem(AppI18n.T("app.action.exportSelectedAssets"));
         exportSelected.Click += OnExportSelected;
-        var exportSelectedRaw = new ToolStripMenuItem("Export selected as Raw");
+        var exportSelectedRaw = new ToolStripMenuItem(AppI18n.T("app.action.exportSelectedRaw"));
         exportSelectedRaw.Click += OnExportSelectedRaw;
-        var exportSelectedDump = new ToolStripMenuItem("Export selected as Dump");
+        var exportSelectedDump = new ToolStripMenuItem(AppI18n.T("app.action.exportSelectedDump"));
         exportSelectedDump.Click += OnExportSelectedDump;
         listMenu.Items.AddRange([copyName, copyPathId, new ToolStripSeparator(),
             exportSelected, exportSelectedRaw, exportSelectedDump]);
@@ -378,7 +374,7 @@ public sealed partial class MainForm
 
     private TabPage BuildClassesPage()
     {
-        var page = new TabPage("Asset Classes");
+        var page = new TabPage(AppI18n.T("app.tab.classes"));
         _classesListView = new ListView
         {
             Dock = DockStyle.Fill,
@@ -388,9 +384,9 @@ public sealed partial class MainForm
             UseCompatibleStateImageBehavior = false,
         };
         _classesListView.Columns.AddRange([
-            new ColumnHeader { Text = "ID", Width = 80 },
-            new ColumnHeader { Text = "Name", Width = 280 },
-            new ColumnHeader { Text = "TypeTree", Width = 80 },
+            new ColumnHeader { Text = AppI18n.T("common.id"), Width = 80 },
+            new ColumnHeader { Text = AppI18n.T("common.name"), Width = 280 },
+            new ColumnHeader { Text = AppI18n.T("common.typeTree"), Width = 80 },
         ]);
         _classesListView.ItemSelectionChanged += OnClassSelectionChanged;
         page.Controls.Add(_classesListView);
@@ -399,7 +395,7 @@ public sealed partial class MainForm
 
     private TabPage BuildPreviewPage()
     {
-        var page = new TabPage("Preview");
+        var page = new TabPage(AppI18n.T("app.tab.preview"));
         var host = new Panel
         {
             Dock = DockStyle.Fill,
@@ -412,7 +408,7 @@ public sealed partial class MainForm
             TextAlign = ContentAlignment.MiddleCenter,
             ForeColor = SystemColors.ControlLightLight,
             BackColor = SystemColors.ControlDark,
-            Text = "Open a file or folder to begin.",
+            Text = AppI18n.T("app.preview.openPrompt"),
         };
         _imageViewer = new ImageViewer { Dock = DockStyle.Fill, Visible = false };
         _textViewer = new TextViewer { Dock = DockStyle.Fill, Visible = false };
@@ -420,6 +416,8 @@ public sealed partial class MainForm
         _modelViewer = new ModelViewer { Dock = DockStyle.Fill, Visible = false };
         _audioViewer = new AudioViewer { Dock = DockStyle.Fill, Visible = false };
         _videoViewer = new VideoViewer { Dock = DockStyle.Fill, Visible = false };
+        _volumeViewer = new VolumeViewer { Dock = DockStyle.Fill, Visible = false };
+        _volumeViewer.ReadFailed += OnPreviewReadFailed;
 
         host.Controls.Add(_imageViewer);
         host.Controls.Add(_textViewer);
@@ -427,6 +425,7 @@ public sealed partial class MainForm
         host.Controls.Add(_modelViewer);
         host.Controls.Add(_audioViewer);
         host.Controls.Add(_videoViewer);
+        host.Controls.Add(_volumeViewer);
         host.Controls.Add(_previewMessage);
 
         // Adding to a visible parent can publish child handles; enforce the initial hidden state
@@ -437,16 +436,17 @@ public sealed partial class MainForm
         _modelViewer.Visible = false;
         _audioViewer.Visible = false;
         _videoViewer.Visible = false;
+        _volumeViewer.Visible = false;
         _previewMessage.BringToFront();
 
         _previewProgressPanel = new Panel { Dock = DockStyle.Bottom, Height = 34, Visible = false, Padding = new(4) };
-        _previewProgressLabel = new Label { Dock = DockStyle.Left, Width = 190, TextAlign = ContentAlignment.MiddleLeft, Text = "Preparing preview..." };
+        _previewProgressLabel = new Label { Dock = DockStyle.Left, Width = 190, TextAlign = ContentAlignment.MiddleLeft, Text = AppI18n.T("app.preview.preparing") };
         _previewProgressBar = new ProgressBar { Dock = DockStyle.Fill, Minimum = 0, Maximum = 1000, Style = ProgressBarStyle.Continuous };
-        _previewCancelButton = new Button { Dock = DockStyle.Right, Width = 82, Text = "Cancel" };
+        _previewCancelButton = new Button { Dock = DockStyle.Right, Width = 82, Text = AppI18n.T("common.cancel") };
         _previewCancelButton.Click += (_, _) =>
         {
             CancelPreview();
-            ShowPreviewMessage("Preview canceled.");
+            ShowPreviewMessage(AppI18n.T("app.preview.canceled"));
         };
         _previewProgressPanel.Controls.Add(_previewProgressBar);
         _previewProgressPanel.Controls.Add(_previewCancelButton);
@@ -522,7 +522,7 @@ public sealed partial class MainForm
         if (!_previewEnabled)
         {
             CancelPreview();
-            ShowPreviewMessage("Preview disabled.");
+            ShowPreviewMessage(AppI18n.T("app.preview.disabled"));
             return;
         }
 

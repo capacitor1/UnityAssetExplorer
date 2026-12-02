@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/UnityAssetExplorer.Core/UnityAssetExplorer.Core.csproj" />
+  <Project Path="src/UnityAssetExplorer.I18n/UnityAssetExplorer.I18n.csproj" />
   <Project Path="src/UnityAssetExplorer.Native/UnityAssetExplorer.Native.csproj" />
   <Project Path="src/UnityAssetExplorer.AclWorker/UnityAssetExplorer.AclWorker.csproj" />
   <Project Path="src/UnityAssetExplorer.App/UnityAssetExplorer.App.csproj" />

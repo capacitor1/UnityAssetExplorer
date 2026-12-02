@@ -9,7 +9,7 @@ internal sealed class AboutDialog : Form
     public AboutDialog()
     {
         Icon = AppIcon.Value;
-        Text = "About UnityAssetExplorer";
+        Text = AppI18n.T("app.about.title");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MaximizeBox = false;
@@ -28,15 +28,14 @@ internal sealed class AboutDialog : Form
 
         var version = new Label
         {
-            Text = $"Version {Application.ProductVersion}  |  .NET {Environment.Version}",
+            Text = AppI18n.T("app.about.version", Application.ProductVersion, Environment.Version),
             AutoSize = true,
             Location = new Point(20, 56),
         };
 
         var description = new Label
         {
-            Text = "A rewrite of AnimeStudio focused on random-access sources, lazy asset loading, " +
-                   "vertical asset slices and explicit game profiles.",
+            Text = AppI18n.T("app.about.description"),
             AutoSize = false,
             Size = new Size(418, 64),
             Location = new Point(20, 88),
@@ -44,7 +43,7 @@ internal sealed class AboutDialog : Form
 
         var close = new Button
         {
-            Text = "Close",
+            Text = AppI18n.T("common.close"),
             Location = new Point(350, 184),
             Size = new Size(88, 30),
             DialogResult = DialogResult.OK,

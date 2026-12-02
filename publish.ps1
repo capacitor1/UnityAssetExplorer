@@ -70,6 +70,11 @@ try {
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
     Write-Host "==> Version $Version ($Runtime)" -ForegroundColor Cyan
+    Write-Host "==> Validate i18n sources" -ForegroundColor Cyan
+    $checkI18n = Join-Path $repoRoot "tools\check-i18n.ps1"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $checkI18n
+    if ($LASTEXITCODE -ne 0) { throw "i18n source validation failed." }
+
     Write-Host "==> Release build" -ForegroundColor Cyan
     & dotnet build $solution -c Release -warnaserror --nologo
     if ($LASTEXITCODE -ne 0) { throw "Release build failed." }
@@ -102,6 +107,10 @@ try {
     )
     & dotnet @mapPublishArgs
     if ($LASTEXITCODE -ne 0) { throw "Map publish failed." }
+
+    Write-Host "==> Generate language files" -ForegroundColor Cyan
+    $i18nOutput = Join-Path $staging "storage\i18n"
+    & (Join-Path $repoRoot "tools\build-i18n.ps1") -Configuration Release -OutputDirectory $i18nOutput
 
     # UAE is win-x64 only. The WebView2 package carries loader DLLs for other
     # architectures; remove those unrelated runtimes from the release.
@@ -150,6 +159,11 @@ try {
     }
     if (-not (Test-Path (Join-Path $staging "storage\cnkeys.json"))) {
         throw "Published output does not contain storage\cnkeys.json."
+    }
+    $languagePath = Join-Path $staging "storage\i18n"
+    if (-not (Test-Path $languagePath) -or
+        -not (Get-ChildItem $languagePath -Filter "*.ulang" -File -ErrorAction SilentlyContinue)) {
+        throw "Published output does not contain storage\i18n\*.ulang."
     }
 
     $backup = Join-Path $dist ".previous-$Version"

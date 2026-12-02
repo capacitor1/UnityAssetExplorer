@@ -43,7 +43,7 @@ internal sealed class UnityCnKeyDialog : Form
         _activeId = currentId;
         _tentativeId = _entries.Any(entry => entry.IdValue == currentId) ? currentId : Guid.Empty;
 
-        Text = "Select UnityCN Key";
+        Text = AppI18n.T("app.dialog.selectKey");
         FormBorderStyle = FormBorderStyle.Sizable;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -67,7 +67,7 @@ internal sealed class UnityCnKeyDialog : Form
 
         var currentLabel = new Label
         {
-            Text = "Current key",
+            Text = AppI18n.T("app.key.current"),
             AutoSize = true,
             Margin = new Padding(0, 0, 0, 4),
         };
@@ -84,9 +84,8 @@ internal sealed class UnityCnKeyDialog : Form
         var hint = new Label
         {
             Text = _store.Warning is null
-                ? "Click a row to tentatively select it. Double-click to edit. Key list changes are saved on OK."
-                : _store.Warning +
-                  "\r\nClick a row to tentatively select it. Double-click to edit. Key list changes are saved on OK.",
+                ? AppI18n.T("app.key.hint")
+                : _store.Warning + "\r\n" + AppI18n.T("app.key.hint"),
             AutoSize = true,
             MaximumSize = new Size(640, 0),
             ForeColor = _store.Warning is null ? SystemColors.GrayText : Color.Firebrick,
@@ -105,9 +104,9 @@ internal sealed class UnityCnKeyDialog : Form
             BorderStyle = BorderStyle.FixedSingle,
             Margin = new Padding(0),
         };
-        _keys.Columns.Add(new ColumnHeader { Text = "Checked", Width = 64, TextAlign = HorizontalAlignment.Center });
-        _keys.Columns.Add(new ColumnHeader { Text = "Name", Width = 280 });
-        _keys.Columns.Add(new ColumnHeader { Text = "Key", Width = 300 });
+        _keys.Columns.Add(new ColumnHeader { Text = AppI18n.T("app.profile.checked"), Width = 64, TextAlign = HorizontalAlignment.Center });
+        _keys.Columns.Add(new ColumnHeader { Text = AppI18n.T("common.name"), Width = 280 });
+        _keys.Columns.Add(new ColumnHeader { Text = AppI18n.T("app.key.key"), Width = 300 });
         _keys.MouseDown += OnListMouseDown;
         _keys.MouseDoubleClick += OnListDoubleClick;
         _keys.SelectedIndexChanged += OnListSelectionChanged;
@@ -132,11 +131,11 @@ internal sealed class UnityCnKeyDialog : Form
             WrapContents = false,
             Margin = new Padding(0),
         };
-        var add = new Button { Text = "Add Key...", Size = new Size(96, 30), Margin = Padding.Empty };
+        var add = new Button { Text = AppI18n.T("app.key.add"), Size = new Size(96, 30), Margin = Padding.Empty };
         add.Click += OnAddKey;
-        _edit = new Button { Text = "Edit...", Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
+        _edit = new Button { Text = AppI18n.T("common.edit"), Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
         _edit.Click += OnEditKey;
-        _remove = new Button { Text = "Remove", Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
+        _remove = new Button { Text = AppI18n.T("common.remove"), Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
         _remove.Click += OnRemoveKey;
         leftButtons.Controls.Add(add);
         leftButtons.Controls.Add(_edit);
@@ -152,12 +151,12 @@ internal sealed class UnityCnKeyDialog : Form
         };
         var cancel = new Button
         {
-            Text = "Cancel",
+            Text = AppI18n.T("common.cancel"),
             Size = new Size(88, 30),
             Margin = Padding.Empty,
             DialogResult = DialogResult.Cancel,
         };
-        var ok = new Button { Text = "OK", Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
+        var ok = new Button { Text = AppI18n.T("common.ok"), Size = new Size(88, 30), Margin = new Padding(8, 0, 0, 0) };
         ok.Click += OnOk;
         rightButtons.Controls.Add(cancel);
         rightButtons.Controls.Add(ok);
@@ -342,7 +341,7 @@ internal sealed class UnityCnKeyDialog : Form
 
     private void OnAddKey(object? sender, EventArgs e)
     {
-        using var dialog = new UnityCnKeyEditDialog("Add UnityCN Key", string.Empty, string.Empty);
+        using var dialog = new UnityCnKeyEditDialog(AppI18n.T("app.key.addTitle"), string.Empty, string.Empty);
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         var entry = new UnityCnKeyEntry
         {
@@ -361,7 +360,7 @@ internal sealed class UnityCnKeyDialog : Form
         var index = IndexOfEntry(_tentativeId);
         if (index < 0) return;
         var entry = _entries[index];
-        using var dialog = new UnityCnKeyEditDialog("Edit UnityCN Key", entry.Name, entry.Key);
+        using var dialog = new UnityCnKeyEditDialog(AppI18n.T("app.key.editTitle"), entry.Name, entry.Key);
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         entry.Name = dialog.KeyName;
         entry.Key = dialog.KeyHex;
@@ -373,8 +372,8 @@ internal sealed class UnityCnKeyDialog : Form
         var index = IndexOfEntry(_tentativeId);
         if (index < 0) return;
         var name = DisplayName(_entries[index], index);
-        var answer = MessageBox.Show(this, $"Remove the key '{name}'?", "UnityCN key",
-            MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        var answer = MessageBox.Show(this, AppI18n.T("app.key.removeConfirm", name),
+            AppI18n.T("app.dialog.key"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (answer != DialogResult.Yes) return;
 
         _entries.RemoveAt(index);
@@ -390,7 +389,7 @@ internal sealed class UnityCnKeyDialog : Form
         _store.Entries = _entries;
         if (_tentativeId != Guid.Empty && !_store.TryGetKey(_tentativeId, out _, out var error))
         {
-            MessageBox.Show(this, error ?? "The selected key is not usable.", "UnityCN key",
+            MessageBox.Show(this, error ?? AppI18n.T("app.error.keyUnusable"), AppI18n.T("app.dialog.key"),
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -401,7 +400,7 @@ internal sealed class UnityCnKeyDialog : Form
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"Could not save the UnityCN key list:\n{ex.Message}", "UnityCN key",
+            MessageBox.Show(this, AppI18n.T("app.key.saveFailed", ex.Message), AppI18n.T("app.dialog.key"),
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
@@ -438,11 +437,11 @@ internal sealed class UnityCnKeyDialog : Form
     private string DisplayNameOf(Guid id)
     {
         var index = IndexOfEntry(id);
-        return index >= 0 ? DisplayName(_entries[index], index) : "(none)";
+        return index >= 0 ? DisplayName(_entries[index], index) : AppI18n.T("common.none");
     }
 
     private static string DisplayName(UnityCnKeyEntry entry, int index) =>
-        string.IsNullOrWhiteSpace(entry.Name) ? $"Key {index + 1}" : entry.Name;
+        string.IsNullOrWhiteSpace(entry.Name) ? AppI18n.T("app.key.unnamed", index + 1) : entry.Name;
 
     private enum SortField
     {

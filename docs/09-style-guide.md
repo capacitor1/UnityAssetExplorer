@@ -62,6 +62,18 @@
 - 勾选框、短按钮、短下拉菜单等紧凑控件一行并排两个；输入框与右侧按钮必须等高。
 - 新增/修改选项必须同时提供短名称和 tooltip；旧选项也按此规则整理。
 
+## 8.1 i18n
+
+- App/Map 的用户可见文本一律 `AppI18n.T("key", ...)` / `MapI18n.T("key", ...)`；代码中只出现
+  ASCII 索引 key，不写自然语言句子。Core 不翻译。
+- key 用点分小写索引（`app.status.ready`、`map.diff.added`）；公共词放 `common.*`。
+- 文本变化必须在同一次改动同步共用 `storage/i18n` 的英文/中文 `.tsv` 源（发布/本地测试再
+  由 `tools/build-i18n.ps1` 生成 `.ulang`）；不准用 `i.xxx` 作为新功能的默认显示。
+- 专有名词（`TypeTree`、`UnityCN`、`glTF/GLB`、`ID`、`PathID` 等）保留原名称；只翻译说明、
+  菜单和用户阅读文本。
+- 参数占位用 `{0}`；不要在翻译文本里写 C# 插值或拼接代码。
+- 新增 key 后运行 `tools/check-i18n.ps1`，要求每个 `.tsv` 与代码 key 完全一致。
+
 ## 9. 分析器与评审红线
 
 - `EnableNETAnalyzers=true`，新代码 0 warning；不用 `#pragma`/`SuppressMessage` 掩盖问题。

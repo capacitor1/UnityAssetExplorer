@@ -62,6 +62,9 @@ FileSource (SafeFileHandle+RandomAccess)
   时按声明增长），解码输出按批写入；受保护块先 flush 再按序零填充。合并只减少串行小 I/O，
   不改变块顺序/语义，也不是块数、节点数或字节数上限（D-116）。
 - Oodle/ACL 在 Native；Core 只通过接口调用，缺后端明确诊断。
+- Zstd：UnityFS 标准块（压缩值 5）走 `ZstdBlockDecoder`，仍属理论实现（无本机样本）；
+  Shader 程序段（Petit Planet 2022.3 元数据、Endfield 外部 blob）已有真实样本，支持预设
+  字典，空字典走无字典重载。
 
 ## 5. SerializedFile/对象
 

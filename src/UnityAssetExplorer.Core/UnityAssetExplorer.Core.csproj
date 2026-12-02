@@ -42,6 +42,7 @@
     <EmbeddedResource Include="Games\Hsr\Data\HsrMr0kTables.json" />
     <EmbeddedResource Include="Games\Bh3\Data\Bh3Mr0kTables.json" />
     <EmbeddedResource Include="Games\Zzz\Data\ZzzMhyTables.json" />
+    <EmbeddedResource Include="Games\PetitPlanet\Data\PetitPlanetTables.json" />
   </ItemGroup>
 
 </Project>

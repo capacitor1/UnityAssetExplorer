@@ -9,7 +9,10 @@ internal sealed class MapSettings
     public string? LastBuildRoot { get; set; }
     public string? LastExportDirectory { get; set; }
     public string? LastPluginId { get; set; }
+    public string? LastDiffOldPath { get; set; }
+    public string? LastDiffNewPath { get; set; }
     public string UnityCnKeyId { get; set; } = Guid.Empty.ToString("D");
+    public string LanguageId { get; set; } = Guid.Empty.ToString("D");
     public int MaxDegreeOfParallelism { get; set; } = Environment.ProcessorCount;
 }
 

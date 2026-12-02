@@ -22,9 +22,12 @@ internal static class Program
             if (eventArgs.ExceptionObject is Exception exception) ShowUnhandled(exception);
         };
 
+        var settings = MapSettingsStore.Load();
+        var languageId = Guid.TryParse(settings.LanguageId, out var parsedLanguage) ? parsedLanguage : Guid.Empty;
+        MapI18n.Initialize(languageId, out var languageExact, out var languageWarnings);
         var launch = ParseArguments(args);
         if (launch is null) return 1;
-        Application.Run(new MapMainForm(launch));
+        Application.Run(new MapMainForm(launch, settings, languageExact, languageWarnings));
         return 0;
     }
 
@@ -63,14 +66,11 @@ internal static class Program
                 case "-h":
                 case "/?":
                     MessageBox.Show(
-                        "UnityAssetExplorer Map\n\n" +
-                        "  UnityAssetExplorer.Map.exe --open [map.uaemap]\n" +
-                        "  UnityAssetExplorer.Map.exe --build [sourceRoot] [map.uaemap] [--plugin id] [--cnkey guid]\n\n" +
-                        "Without arguments the Map window opens normally.",
-                        "UnityAssetExplorer Map", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MapI18n.T("map.cli.help"),
+                        MapI18n.T("map.app.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return null;
                 default:
-                    MessageBox.Show($"Unknown argument: {args[i]}", "UnityAssetExplorer Map",
+                    MessageBox.Show(MapI18n.T("map.cli.unknownArgument", args[i]), MapI18n.T("map.app.title"),
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return null;
             }
@@ -82,7 +82,8 @@ internal static class Program
     {
         try
         {
-            MessageBox.Show(exception.ToString(), "Unexpected error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(exception.ToString(), MapI18n.T("common.errorUnexpected"),
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         catch (Exception)
         {

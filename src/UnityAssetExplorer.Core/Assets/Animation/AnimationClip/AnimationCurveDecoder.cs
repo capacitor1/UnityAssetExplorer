@@ -98,7 +98,9 @@ public static class AnimationCurveDecoder
         ReadStreamed(muscle, channels, streamedStart, warning, cancellationToken);
         var dense = new SourceCursor(muscle.DenseSamples, 0, muscle.DenseSamples.Length,
             muscle.Order, bufferSize: (int)Math.Min(muscle.DenseSamples.Length, 32768), cancellationToken: cancellationToken);
-        for (var frame = 0; frame < muscle.DenseFrameCount; frame++)
+        // A clip can serialize frame count/rate with no dense channels; its begin time may be a
+        // tiny negative value. With nothing to bind there is no sample and nothing to validate.
+        for (var frame = 0; frame < muscle.DenseFrameCount && muscle.DenseCurveCount > 0; frame++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var time = (float)(muscle.DenseBeginTime + (double)frame / muscle.DenseSampleRate);

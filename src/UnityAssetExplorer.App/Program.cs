@@ -1,3 +1,5 @@
+using UnityAssetExplorer.App.Settings;
+
 namespace UnityAssetExplorer.App;
 
 internal static class Program
@@ -6,6 +8,10 @@ internal static class Program
     private static int Main()
     {
         ApplicationConfiguration.Initialize();
+        AppI18n.Initialize(Guid.Empty, out _, out _);
+        var settings = AppSettingsStore.Load(AppSettingsStore.SettingsPath, out var settingsWarning);
+        var languageId = Guid.TryParse(settings.LanguageId, out var parsedLanguage) ? parsedLanguage : Guid.Empty;
+        AppI18n.Initialize(languageId, out var languageExact, out var languageWarnings);
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, args) => ShowUnhandled(args.Exception);
         // Control event callbacks and NAudio callbacks run off the WinForms message loop, so they
@@ -14,7 +20,7 @@ internal static class Program
         {
             if (args.ExceptionObject is Exception exception) ShowUnhandled(exception);
         };
-        var form = new MainForm();
+        var form = new MainForm(settings, settingsWarning, languageExact, languageWarnings);
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
             form.RecordUnobservedTaskException(args.Exception);
@@ -28,7 +34,8 @@ internal static class Program
     {
         try
         {
-            MessageBox.Show(exception.ToString(), "Unexpected error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(exception.ToString(), AppI18n.T("app.error.unexpected"),
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         catch (Exception)
         {

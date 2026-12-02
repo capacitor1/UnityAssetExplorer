@@ -1,8 +1,8 @@
 # AGENTS.md — UnityAssetExplorer
 
 本文件是后续 AI/开发者的入口。**先读文档，再动代码。**
-v0.1.0 已发布；v0.2.0 编写完成（2026-11-30），待用户审核后发布（增量见
-`docs/version/0.2.0.md`）。当前状态以 `docs/00-context-recovery.md`、`docs/02-decisions.md` 为准。
+v0.1.0/v0.2.0 已发布；v0.3.0 编写完成（2026-12-02），待用户审核后发布（增量见
+`docs/version/0.3.0.md`）。当前状态以 `docs/00-context-recovery.md`、`docs/02-decisions.md` 为准。
 
 ## 最高优先级：禁止 UAE 软件级限制（D-047）
 
@@ -21,12 +21,15 @@ v0.1.0 已发布；v0.2.0 编写完成（2026-11-30），待用户审核后发�
 
 - **v0.1.0 已发布**：标准 Unity、GI Live、GI 旧版 `blk`、HSR、Endfield、ZZZ 主路径，
   浏览/Preview/Export/Raw/Dump、原生编解码、GUI 体验均已收尾。
-- **v0.2.0 编写完成（待发布）**：新增 `unity.cn`（通用 UnityCN + key 列表/窗口）、
-  `unity.fsfakeheader`（扫描首个 `UnityFS`）、标准 GZIP/UnityWebData 容器；HSR CBT2、
-  Arknights、GuiLongChao、Honkai Impact 3rd 四个游戏插件；导出分组 `BySourceFileName`/
-  `Flat`、会话级 Custom Unity Version、独立 Map 程序；AudioClip 按真实容器后缀导出
-  （FSB/MP4/…，ISOBMFF AAC 用 WebView2 预览）；ETC 3DS、PCM24/FLOAT/MPEG、RayTracing
-  opaque 理论支持；全弹窗统一图标。
+- **v0.2.0 已发布**：`unity.cn`（通用 UnityCN + key 列表/窗口）、`unity.fsfakeheader`
+  （扫描首个 `UnityFS`）、标准 GZIP/UnityWebData 容器；HSR CBT2、Arknights、GuiLongChao、
+  Honkai Impact 3rd 四个游戏插件；导出分组 `BySourceFileName`/`Flat`、会话级 Custom Unity
+  Version、独立 Map 程序；AudioClip 按真实容器后缀导出（FSB/MP4/…，ISOBMFF AAC 用
+  WebView2 预览）；ETC 3DS、PCM24/FLOAT/MPEG、RayTracing opaque 理论支持；全弹窗统一图标。
+- **v0.3.0 编写完成（待发布）**：Map 第三期（两 Map DIFF + 旧 Map 增量重建）、App/Map
+  私有 i18n（`storage/i18n/*.tsv` 源 + 运行时 `.ulang`，LangEditor/check-i18n/build-i18n
+  工具）、Texture3D 读取/预览/DDS/KTX2 导出（预览为单切片 + 切片进度条/数字定位）、
+  Petit Planet 插件与 HoYoverse Release 版资源布局；另含 Genshin 显示名去 `(Live)` 后缀。
 - **逻辑插件架构（D-090）**：游戏行为在 `Games/` 的编译期插件模块，Core 只做接口主板、
   分发、标准回退。无动态 DLL、无程序集拆分。
 - **独立 Console ACL 宿主**：`UnityAssetExplorer.AclWorker.exe` 是单请求进程工具，
@@ -93,6 +96,30 @@ v0.1.0 已发布；v0.2.0 编写完成（2026-11-30），待用户审核后发�
 - 跨资源只复用真正通用的原语（`Object`、`PPtr`、向量、`ByteCursor`、`Diagnostic`）。
 - 资源模块不能引用 WinForms 或具体插件类型。
 
+### i18n / 国际化
+
+- App 和 Map 的所有用户可见自然语言必须通过 `AppI18n.T("key", ...)` /
+  `MapI18n.T("key", ...)` 获取；代码中只允许 ASCII 索引 key，禁止硬编码任何语言的界面文本。
+- Core 不翻译、不引用 i18n 类型；`src/UnityAssetExplorer.I18n` 只提供只读语言目录/语言服务。
+- 新增/修改界面文本时，必须在同一次改动中同步更新英文与中文 `.tsv` 源文件；不得只改代码而
+  留下 `i.xxx` 占位。App/Map 共用 `storage/i18n` 目录，文件名不参与识别。
+- 仓库只提交 `storage/i18n/*.tsv` 源文本（UTF-8；`# id`/`# name`/`# version` 元数据 +
+  `key<TAB>value`，值转义 `\\`、`\n`、`\r`、`\t`）；不提交 `.ulang`。TSV 是唯一可手改的
+  语言源，便于 Git DIFF 和审查。
+- `.ulang` 是运行时私有 TLV 二进制（布局见 `docs/03` §4.2）：key 为 ASCII，value 为
+  UTF-16LE，均带 ushort 字节长度，另含 GUID、显示名和推荐版本元数据。运行时只读；由
+  `tools/build-i18n.ps1`（`publish.ps1` 自动调用）通过 LangEditor `compile` 从 TSV 生成，
+  不手工改二进制。
+- `LangEditor` 的 GUI 只编辑 `.ulang`；命令行只保留 `compile <tsv> <ulang>` 与
+  `decompile <ulang> <tsv>` 两个转换命令，不承担 TSV 文本编辑。
+- 语言 key 用点分索引（如 `app.status.ready`），不得使用自然语言句子作为 key。缺失 key 的
+  占位为 `i.<key>`，这是旧语言文件的兼容表现，不是新增功能的默认实现方式。
+- 默认语言为 GUID 全 0 的 English 文件；软件不内置任何语言回退文本。翻译时保留
+  `TypeTree`、`UnityCN`、`glTF/GLB`、`ID` 等专有名词的原始名称。
+- 语言源目录与 key 覆盖必须能被 `tools/check-i18n.ps1` 校验；发布前运行该脚本，要求每个
+  `.tsv` 与代码 key 完全一致。
+- LangEditor 不进入 `dist`，也不加入主解决方案的常规构建；只在需要维护/转换语言文件时单独构建。
+
 ### 原生 / 安全
 
 - 只有 `UnityAssetExplorer.Native` 允许 `[DllImport]`/`[LibraryImport]`；
@@ -119,15 +146,18 @@ src/UnityAssetExplorer.Core/
   Diagnostics/   诊断、trace、系统容量错误
   Formats/       Container（UnityFS/GZIP/UnityWebData 默认）、SerializedFile、TypeTree（Standard 默认实现）
   Plugins/       IAssetTypePlugin、注册表、分发、AssetExtensionBag
-  Games/         GamePlugin 组合 + Standard/FakeHeader/UnityCn/Genshin/HSR/BH3/Endfield/Arknights/ZZZ/AP/GLC 逻辑插件
-  Assets/        按类型垂直切片（Common/Texture2D/Sprite/Mesh/Animation/Live2D/Spine/...）
+  Games/         GamePlugin 组合 + Standard/FakeHeader/UnityCn/Genshin/PetitPlanet/HSR/BH3/Endfield/Arknights/ZZZ/AP/GLC 逻辑插件
+  Assets/        按类型垂直切片（Common/Texture2D/Texture3D/Sprite/Mesh/Animation/Live2D/Spine/...）
   Export/        导出编排、命名、路径策略
   Preview/       UI 无关预览
   Session/       AssetSession、catalog、生命周期
+src/UnityAssetExplorer.I18n/      只读 .ulang 目录/语言服务；不引用 Core/App/Map
 src/UnityAssetExplorer.App/        WinForms 壳 + WPF 3D/NAudio/WebView2
-src/UnityAssetExplorer.Map/        独立 Map WinForms + SQLite `.uaemap` 快照/搜索/引用图
+src/UnityAssetExplorer.Map/        独立 Map WinForms + SQLite `.uaemap` 快照/搜索/引用图/DIFF/增量重建
 src/UnityAssetExplorer.Native/     D3DCompiler/Ooz/ACL/FBX（唯一原生边界）
 src/UnityAssetExplorer.AclWorker/  独立 Console 入口 + build/publish 接线；仅依赖 Native
+tools/UnityAssetExplorer.LangEditor/  `.ulang` 编辑器（GUI）+ `compile`/`decompile` CLI；不进 dist
+tools/build-i18n.ps1 / check-i18n.ps1  TSV 校验与 `.ulang` 生成（本地/发布）
 licenses/                          项目/第三方许可与单一 ZIP 源码保留
 native/                            原生 DLL 与构建说明
 docs/                              设计/格式/维护文档
@@ -158,8 +188,9 @@ docs/                              设计/格式/维护文档
 - `publish.ps1` 只负责发布，不运行测试。
 - 输出 `dist/UnityAssetExplorer-<version>/` 与 `-win-x64.zip`。
 - dist 根目录只放主程序、独立 Map 程序、Console ACL 宿主及其清单/共享依赖、README、
-  `native/win-x64` DLL、`storage/cnkeys.json` 种子键列表和需要保留的 `runtimes/win-x64`；
-  许可/源码保留文件只在 `licenses/`。Console 宿主四个文件必须完整随包分发。
+  `native/win-x64` DLL、`storage/cnkeys.json` 种子键列表、`storage/i18n` 语言文件（由 TSV
+  生成）和需要保留的 `runtimes/win-x64`；许可/源码保留文件只在 `licenses/`。Console 宿主
+  四个文件必须完整随包分发。
 
 ## 版本文档与发布纪律
 
@@ -186,3 +217,4 @@ docs/                              设计/格式/维护文档
 - 文档分工：`04` 写插件行为，`13` 写字节级格式，`10` 写验证证据；不要把同一份细节复制到
   多处，跨文档只引用章节。
 - 版本增量 → `docs/version/<version>.md`；发布纪律见上文。
+

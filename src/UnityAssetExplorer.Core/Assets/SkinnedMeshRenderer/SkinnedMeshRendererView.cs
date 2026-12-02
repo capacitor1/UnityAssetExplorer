@@ -16,6 +16,10 @@ public static class SkinnedMeshRendererLayoutHints
     public const string HasSortingFudge = "skinnedMeshRenderer.hasSortingFudge";
     /// <summary>The root bone pointer and local AABB/dirty flag are absent (BH3 stock layout).</summary>
     public const string HasNoRootBoneFields = "skinnedMeshRenderer.hasNoRootBoneFields";
+    /// <summary>Four update flags are serialized instead of the stock offscreen + skin-normals pair.</summary>
+    public const string HasUpdateBoundsAndSkinningFlags = "skinnedMeshRenderer.hasUpdateBoundsAndSkinningFlags";
+    /// <summary>An <c>m_EnableVertexSkinning</c> boolean precedes the local AABB.</summary>
+    public const string HasEnableVertexSkinning = "skinnedMeshRenderer.hasEnableVertexSkinning";
 }
 
 /// <summary>Renderer materials, mesh, bone pointers and blend-shape weights; no geometry is decoded here.</summary>
@@ -77,7 +81,7 @@ public sealed record SkinnedMeshRendererView(
         var renderer = RendererReader.Read(cursor, version, fileVersion, targetPlatform, hints,
             8 + pptrSize + 4 + skinTail + trailerSize);
         cursor.Skip(4); // m_Quality
-        cursor.Skip(2); // m_UpdateWhenOffscreen, skin normals / skinned motion vectors slot
+        cursor.Skip(hints?.GetBool(SkinnedMeshRendererLayoutHints.HasUpdateBoundsAndSkinningFlags) == true ? 4 : 2);
         cursor.Align(4);
         if (version.Major == 2 && version.Minor < 6) cursor.Skip(fileVersion >= 14 ? 12 : 8);
         var mesh = PPtr.Read(ref cursor, fileVersion);
@@ -95,16 +99,24 @@ public sealed record SkinnedMeshRendererView(
             if (hasRootBoneFields)
             {
                 root = PPtr.Read(ref cursor, fileVersion);
+                if (hints?.GetBool(SkinnedMeshRendererLayoutHints.HasEnableVertexSkinning) == true)
+                {
+                    cursor.Skip(1); // m_EnableVertexSkinning
+                    cursor.Align(4);
+                }
                 cursor.Skip(24); // local AABB
                 cursor.Skip(1); // m_DirtyAABB
                 cursor.Align(4);
             }
         }
-        if (cursor.Remaining != trailerSize)
+        var padding = cursor.Remaining - trailerSize;
+        if (padding is < 0 or > 3)
             throw new InvalidDataException($"SkinnedMeshRenderer layout consumed {cursor.Position} of {cursor.Length} bytes; " +
                 $"expected exactly {trailerSize} declared opaque trailer bytes.");
         var trailer = trailerSize == 0 ? null : cursor.ReadSlice(trailerSize);
+        var consumed = cursor.Position;
+        cursor.Skip(padding); // Unity's 4-byte object alignment, included in the serialized size
         return new(renderer, mesh, bones, weights, root)
-        { OpaqueTrailer = trailer, SerializedBytesConsumed = cursor.Position };
+        { OpaqueTrailer = trailer, SerializedBytesConsumed = consumed };
     }
 }
